@@ -67,26 +67,28 @@ for design in sorted(Path(".").glob("*.scad")):
 print("EXPORTS := " + " ".join(exports))
 print()
 
-# One Illustration per Design: the Assembly of its first Variant (or its defaults),
-# fully rendered so the `%` Counterparts and Keep-out Zones drop out. It is committed
-# under docs/ for the README, so it is built only by `make illustrations`.
+# Two Illustrations per Design, its Assembly and its Layout, of its first Variant (or
+# its defaults). Fully rendered, so the Assembly's `%` Counterparts and Keep-out Zones
+# drop out. They are committed under docs/ for the README, so only `make illustrations`
+# builds them.
 illustrations = []
 for design in sorted(Path(".").glob("*.scad")):
     variants_file = design.with_suffix(".json")
     deps = [str(design)] + ([str(variants_file)] if variants_file.exists() else [])
     variant_name = next(iter(variants(variants_file).values()))
     variant_args = ["-p", str(variants_file), "-P", variant_name] if variant_name else []
-    out = f"docs/{design.stem}.png"
-    cmd = [openscad, "--hardwarnings", "-q", "--render", "-o", out, *variant_args,
-           "-D", 'part="assembly"', "--camera=0,0,0,60,0,25,0", "--viewall", "--autocenter",
-           "--imgsize=2400,1600", str(design)]
-    # --viewall leaves a wide margin; trim it and pad evenly in the background colour.
-    trim = ["mogrify", "-trim", "+repage", "-bordercolor", "#ffffe5", "-border", "60", out]
-    illustrations.append(out)
-    print(f"{out}: {' '.join(deps)}")
-    print("\t@mkdir -p docs")
-    print("\t" + shlex.join(cmd).replace("$", "$$"))
-    print("\t" + shlex.join(trim).replace("$", "$$"))
-    print()
+    for view in ("assembly", "layout"):
+        out = f"docs/{design.stem}-{view}.png"
+        cmd = [openscad, "--hardwarnings", "-q", "--render", "-o", out, *variant_args,
+               "-D", f'part="{view}"', "--camera=0,0,0,60,0,25,0", "--viewall", "--autocenter",
+               "--imgsize=2400,1600", str(design)]
+        # --viewall leaves a wide margin; trim it and pad evenly in the background colour.
+        trim = ["mogrify", "-trim", "+repage", "-bordercolor", "#ffffe5", "-border", "60", out]
+        illustrations.append(out)
+        print(f"{out}: {' '.join(deps)}")
+        print("\t@mkdir -p docs")
+        print("\t" + shlex.join(cmd).replace("$", "$$"))
+        print("\t" + shlex.join(trim).replace("$", "$$"))
+        print()
 
 print("ILLUSTRATIONS := " + " ".join(illustrations))

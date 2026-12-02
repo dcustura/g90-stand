@@ -1,6 +1,6 @@
 # G90 stand
 
-![The G90 stand: two Rails and the Cross slotted together on the Base](docs/g90-stand.png)
+![The G90 stand: two Rails and the Cross slotted together on the Base](docs/g90-stand-assembly.png)
 
 A flat-pack, 3D-printed stand that holds a Xiegu G90 upright for portable operation: the radio stands on the ends of its rear handles, control panel up. The 90° UHF elbow on the SO-239 and the Powerpole DC plug hang into the channel between the Rails and run outward under the handles, so the radio sits as low as those plugs allow (the rear panel is about 47 mm above the table). A Base under the channel keeps stones and bumps in an uneven surface away from the plugs.
 
@@ -13,6 +13,10 @@ Three flat Parts slot together with halving joints and tabs, with no tools or fa
 To assemble, lay the Base down and stand the Cross in its centre slot, then drop both Rails onto the Cross and into the Base.
 
 ## Building
+
+![The Layout: one Rail, the Cross and the Base. Print the Rail twice.](docs/g90-stand-layout.png)
+
+_The Layout: one Rail, the Cross and the Base. Print the Rail twice._
 
 `make` renders the Layout (one Rail, the Cross and the Base) and the Test Pieces for each Variant into `build/`. Print the Rail twice.
 

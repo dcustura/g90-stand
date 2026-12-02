@@ -145,6 +145,10 @@ test_base_h = 15;
 
 /* [Hidden] */
 test_pieces = ["joint", "handle_grip", "base_slot"];
+// Each Part's colour, the same in the Assembly and the Layout.
+rail_color = "SteelBlue";
+cross_color = "Orange";
+base_color = "SeaGreen";
 eps = 0.01;
 $fa = 4;
 $fs = 0.4;
@@ -412,10 +416,10 @@ module place_rail(y) translate([0, y + part_t / 2, 0]) rotate([90, 0, 0]) childr
 module place_cross() translate([-part_t / 2, 0, 0]) rotate([90, 0, 90]) children();
 
 module stand() {
-    color("SteelBlue") place_rail(rail_y) rail();
-    color("SteelBlue") place_rail(-rail_y) rail();
-    color("Orange") place_cross() cross();
-    color("SeaGreen") base();
+    color(rail_color) place_rail(rail_y) rail();
+    color(rail_color) place_rail(-rail_y) rail();
+    color(cross_color) place_cross() cross();
+    color(base_color) base();
 }
 
 // ---- Counterparts and Keep-out Zones (stand-ins) ----
@@ -475,9 +479,9 @@ module collisions() intersection() {
 }
 
 module layout() {
-    rail();
-    translate([0, finger_top + layout_spacing, 0]) cross();
-    translate([0, 2 * (finger_top + layout_spacing) + base_half_w, 0]) base();
+    color(rail_color) rail();
+    color(cross_color) translate([0, finger_top + layout_spacing, 0]) cross();
+    color(base_color) translate([0, 2 * (finger_top + layout_spacing) + base_half_w, 0]) base();
 }
 
 // ---- Test Pieces ----

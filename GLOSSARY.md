@@ -67,7 +67,7 @@ The geometry file of one Design's Layout or Test Piece, rendered with one Varian
 _Avoid_: Output, model file, render
 
 **Illustration**:
-A picture of a Design's Parts in their mated positions, without Counterparts, shown in the README. Generated, never edited by hand.
+A picture of a Design shown in the README: its Assembly without Counterparts, or its Layout. Generated, never edited by hand.
 _Avoid_: Screenshot, render, preview, hero image
 
 **Plate**:
