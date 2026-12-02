@@ -1,0 +1,10 @@
+{
+    "fileFormatVersion": "1",
+    "parameterSets": {
+        "60x40 board": {
+            "board_size": "[60, 40, 1.6]",
+            "board_components_height": "12",
+            "fit": "0.2"
+        }
+    }
+}
