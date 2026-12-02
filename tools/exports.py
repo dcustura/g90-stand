@@ -14,25 +14,24 @@ import sys
 import tempfile
 from pathlib import Path
 
-openscad, build, fmt = sys.argv[1:4]
+openscad, build, export_format = sys.argv[1:4]
 
 
 def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def variants(design):
-    params = design.with_suffix(".json")
-    if not params.exists():
-        return params, {"default": None}
-    names = json.loads(params.read_text())["parameterSets"]
-    found = {}
-    for name in names:
+def variants(variants_file):
+    """Map each Variant's file-name slug to its name; None means the Design's defaults."""
+    if not variants_file.exists():
+        return {"default": None}
+    by_slug = {}
+    for name in json.loads(variants_file.read_text())["parameterSets"]:
         key = slug(name)
-        if key in found:
-            sys.exit(f"{params}: Variants {found[key]!r} and {name!r} share the file name {key!r}")
-        found[key] = name
-    return params, found
+        if key in by_slug:
+            sys.exit(f"{variants_file}: Variants {by_slug[key]!r} and {name!r} share the file name {key!r}")
+        by_slug[key] = name
+    return by_slug
 
 
 def test_pieces(design):
@@ -45,21 +44,23 @@ def test_pieces(design):
     return json.loads(match.group(1)) if match else []
 
 
-targets = []
+exports = []
 for design in sorted(Path(".").glob("*.scad")):
-    params, design_variants = variants(design)
-    deps = [str(design)] + ([str(params)] if params.exists() else [])
-    views = [("layout", "layout")] + [(f"test_{t}", f"test_{t}") for t in test_pieces(design)]
-    for vslug, vname in design_variants.items():
-        variant_args = ["-p", str(params), "-P", vname] if vname else []
-        for view, part in views:
-            suffix = "" if view == "layout" else f"-{slug(part.removeprefix('test_'))}"
-            out = f"{build}/{design.stem}-{vslug}{suffix}.{fmt}"
+    variants_file = design.with_suffix(".json")
+    deps = [str(design)] + ([str(variants_file)] if variants_file.exists() else [])
+    # (value of the `part` Parameter, file-name suffix)
+    views = [("layout", "")] + [(f"test_{name}", f"-{slug(name)}") for name in test_pieces(design)]
+    for variant_slug, variant_name in variants(variants_file).items():
+        variant_args = ["-p", str(variants_file), "-P", variant_name] if variant_name else []
+        for part_value, suffix in views:
+            out = f"{build}/{design.stem}-{variant_slug}{suffix}.{export_format}"
             cmd = [openscad, "--hardwarnings", "-q", "-o", out, "-d", f"{out}.d",
-                   *variant_args, "-D", f'part="{part}"', str(design)]
-            targets.append(out)
-            print(f"{out}: {' '.join(deps)} | {build}")
+                   *variant_args, "-D", f'part="{part_value}"', str(design)]
+            exports.append(out)
+            print(f"{out}: {' '.join(deps)}")
+            # mkdir in the recipe, not as a prerequisite: `make clean all` deletes build/ mid-run.
+            print(f"\t@mkdir -p {shlex.quote(build)}")
             print("\t" + shlex.join(cmd).replace("$", "$$"))
             print()
 
-print("EXPORTS := " + " ".join(targets))
+print("EXPORTS := " + " ".join(exports))

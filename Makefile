@@ -6,6 +6,7 @@ RULES := $(BUILD)/exports-$(FORMAT).mk
 .PHONY: all clean
 all: exports
 
+# Skip generating rules when the only goal is clean; `make clean all` still builds.
 ifneq ($(MAKECMDGOALS),clean)
 include $(RULES)
 -include $(BUILD)/*.d

@@ -2,13 +2,11 @@
 
 Parametric 3D-printable Designs in OpenSCAD. Speak the vocabulary in `GLOSSARY.md` (Design, Part, Counterpart, Assembly, Layout, Test Piece, Variant, Export...).
 
-## Starting a new Project from this template
-
-Copy the folder, `git init`, then rename `design.scad` and `design.json` together and replace the example geometry.
-
 ## Building
 
-`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL. `tools/exports.py` generates the rules.
+`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules.
+
+Plates (slicer projects) and sliced files stay outside the Project; `.gitignore` keeps them out.
 
 ## Design rules
 
@@ -20,23 +18,27 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 - Counterparts are `%` stand-ins, drawn only in the Assembly.
 - A `section` Parameter cuts the Assembly open to review Fit inside it.
 - Customizer sections group the Parameters; derived values sit under `/* [Hidden] */`.
-- Design rules (Fit ranges, clearances against Counterparts) are `assert`s.
+- Design rules (Fit ranges, minimum gaps to Counterparts) are `assert`s.
 - Variants live in `<design>.json`, saved from the Customizer.
 
 ## Checking a Design
 
-Checks are ephemeral: render to `build/check/`, look, and commit nothing from them. After changing a Design, for every Variant:
+Checks are ephemeral: render to `build/check/`, look, and commit nothing from them. After changing a Design, loop over every Variant in its `<design>.json` (or the defaults, if it has none):
 
-1. Render `layout` and every `test_<name>` with `--hardwarnings`; a failed `assert` or any warning is a failure.
-2. Render the Assembly to PNG, whole and with `-D 'section=true'`, and look at it: Parts mate, Fit gaps are present, nothing collides with a Counterpart.
+1. `make`: renders `layout` and every `test_<name>` with `--hardwarnings`; a failed `assert` or any warning is a failure.
+2. Render the Assembly to PNG, whole and with `section`, and look at it: Parts mate, Fit gaps are present, nothing collides with a Counterpart. Render a Test Piece or the Layout the same way when its shape changed.
 
 ```sh
-openscad --hardwarnings -o build/check/assembly.png -p design.json -P '<variant>' \
-  -D 'part="assembly"' --viewall --autocenter --imgsize=800,600 design.scad
-# section: add -D 'section=true' --camera=0,0,0,90,0,0,0 --projection=o
+mkdir -p build/check
+D=design; V='60x40 board'   # one Design, one Variant
+openscad --hardwarnings -o "build/check/$D-assembly.png" -p $D.json -P "$V" \
+  -D 'part="assembly"' --viewall --autocenter --imgsize=800,600 $D.scad
+openscad --hardwarnings -o "build/check/$D-section.png" -p $D.json -P "$V" \
+  -D 'part="assembly"' -D 'section=true' --camera=0,0,0,90,0,0,0 --projection=o \
+  --viewall --autocenter --imgsize=800,600 $D.scad
 ```
 
-The check is done when every view renders clean for every Variant and you have looked at every Assembly image.
+The check is done when `make` passes and you have looked at the Assembly images of every Variant of every changed Design.
 
 ## Libraries
 

@@ -1,1 +1,6 @@
 build/
+
+# Plates (slicer projects) and sliced files live outside the Project.
+/*.3mf
+*.gcode
+*.bgcode

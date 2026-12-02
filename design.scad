@@ -88,15 +88,15 @@ module assembly() {
     %section_cut() board();
 }
 
-// Keeps the half at y >= outer.y / 2 when `section` is on.
 module section_cut() {
     if (section)
-        intersection_for_each() children();
+        keep_back_half() children();
     else
         children();
 }
 
-module intersection_for_each() {
+// Cuts each child separately, so each keeps its own colour.
+module keep_back_half() {
     for (i = [0 : $children - 1])
         intersection() {
             children(i);
@@ -114,19 +114,19 @@ module layout() {
 
 // The lid's corner and the box rim's corner, to check the lid Fit.
 module test_lid_rim() {
-    corner = [test_piece_size, test_piece_size];
     translate([0, 0, -(box_height - test_piece_height)])
-        intersection() {
-            box();
-            translate([-eps, -eps, box_height - test_piece_height])
-                cube([corner.x, corner.y, test_piece_height + eps]);
-        }
+        corner_slice(box_height - test_piece_height, box_height) box();
     translate([test_piece_size + layout_spacing, 0, 0])
-        intersection() {
-            lid();
-            translate([-eps, -eps, -eps])
-                cube([corner.x, corner.y, lid_thickness + lip_height + 2 * eps]);
-        }
+        corner_slice(0, lid_thickness + lip_height) lid();
+}
+
+// The children's corner at the origin, between heights z0 and z1.
+module corner_slice(z0, z1) {
+    intersection() {
+        children();
+        translate([-eps, -eps, z0 - eps])
+            cube([test_piece_size + eps, test_piece_size + eps, z1 - z0 + 2 * eps]);
+    }
 }
 
 // ---- Selection ----
