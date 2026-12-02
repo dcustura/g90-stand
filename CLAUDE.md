@@ -6,6 +6,8 @@ Parametric 3D-printable Designs in OpenSCAD. Speak the vocabulary in `GLOSSARY.m
 
 `make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules.
 
+`make illustrations` renders each Design's Illustration to `docs/<design>.png` (committed, shown in the README): the Assembly of its first Variant, fully rendered so Counterparts drop out, then trimmed with ImageMagick. It is not part of the default `make`.
+
 Plates (slicer projects) and sliced files stay outside the Project; `.gitignore` keeps them out.
 
 ## Design rules
@@ -37,6 +39,8 @@ openscad --hardwarnings -o "build/check/$D-section.png" -p $D.json -P "$V" \
   -D 'part="assembly"' -D 'section=true' --camera=0,0,0,90,0,0,0 --projection=o \
   --viewall --autocenter --imgsize=800,600 $D.scad
 ```
+
+When a Part's shape changed, also run `make illustrations`, look at `docs/<design>.png`, and commit it with the change.
 
 The check is done when `make` passes and you have looked at the Assembly images of every Variant of every changed Design.
 

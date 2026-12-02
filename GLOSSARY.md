@@ -66,6 +66,10 @@ _Avoid_: Tolerance, clearance, play
 The geometry file of one Design's Layout or Test Piece, rendered with one Variant. Always generated, never edited by hand.
 _Avoid_: Output, model file, render
 
+**Illustration**:
+A picture of a Design's Parts in their mated positions, without Counterparts, shown in the README. Generated, never edited by hand.
+_Avoid_: Screenshot, render, preview, hero image
+
 **Plate**:
 A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings. Lives downstream of design; made by hand in the slicer. Never a printed Part; a flat Part underneath is a Base.
 _Avoid_: Print job, bed, build plate file

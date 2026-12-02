@@ -18,6 +18,10 @@ $(RULES): $(wildcard *.scad) $(wildcard *.json) tools/exports.py | $(BUILD)
 .PHONY: exports
 exports: $(EXPORTS)
 
+# Committed for the README, so not part of the default goal.
+.PHONY: illustrations
+illustrations: $(ILLUSTRATIONS)
+
 $(BUILD):
 	mkdir -p $@
 
