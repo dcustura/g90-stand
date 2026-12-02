@@ -1,0 +1,63 @@
+# OpenSCAD Projects
+
+The language for designing parametric 3D-printable objects in OpenSCAD, from source file to print.
+
+## Language
+
+### Source
+
+**Project**:
+The home of one physical thing being made: one or more Designs plus what surrounds them.
+_Avoid_: Repo, folder, thing
+
+**Design**:
+One OpenSCAD source file that defines one or more Parts and owns its Variants.
+_Avoid_: Model, source, scad file
+
+**Library**:
+Reusable OpenSCAD code shared across Projects, with no Parts of its own.
+_Avoid_: Utils, helpers, lib
+
+**Parameter**:
+A named value of a Design that is meant to be adjusted, exposed in the Customizer and set by a Variant. Derived values are not Parameters.
+_Avoid_: Setting, variable, option
+
+**Variant**:
+A named set of Parameter values for a Design; one Variant applies to all of the Design's Parts.
+_Avoid_: Preset, parameter set
+
+### Geometry
+
+**Part**:
+One single solid, printable as a separate piece.
+_Avoid_: Model, piece, component
+
+**Counterpart**:
+A non-printed object a Part must Fit against, such as a mast section, a circuit board or a screw. Described by Parameters, so it can differ between Variants; a Design may have several.
+_Avoid_: Host, mount, fixture, hardware, target
+
+**Assembly**:
+A Design's Parts shown in their final, mated positions together with stand-ins for their Counterparts, used to review Fit and test the Design. Never exported or printed.
+_Avoid_: Assembled view, both, preview
+
+**Layout**:
+All of a Design's Parts placed side by side, without overlapping; the arrangement an Export contains. One per Design. Print orientation is left to the slicer.
+_Avoid_: Both, all, combo, set
+
+**Test Piece**:
+A small section cut from one or more Parts, printed on its own to check dimensions and Fit against the real Counterparts before printing the full Parts. A Design may have several.
+_Avoid_: Coupon, sample, test print, section
+
+**Fit**:
+The deliberate gap between mating surfaces, so printed pieces slide or press together as intended.
+_Avoid_: Tolerance, clearance, play
+
+### Output
+
+**Export**:
+The geometry file of one Design's Layout or Test Piece, rendered with one Variant. Always generated, never edited by hand.
+_Avoid_: Output, model file, render
+
+**Plate**:
+A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings. Lives downstream of design; made by hand in the slicer.
+_Avoid_: Print job, bed, build plate file
