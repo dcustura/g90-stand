@@ -29,12 +29,16 @@ _Avoid_: Preset, parameter set
 ### Geometry
 
 **Part**:
-One single solid, printable as a separate piece.
+One single solid, printable as a separate piece. A Design may call for several identical copies of a Part; the Layout holds one of each, the Plate holds the copies.
 _Avoid_: Model, piece, component
 
 **Counterpart**:
 A non-printed object a Part must Fit against, such as a mast section, a circuit board or a screw. Described by Parameters, so it can differ between Variants; a Design may have several.
 _Avoid_: Host, mount, fixture, hardware, target
+
+**Keep-out Zone**:
+A region no Part may enter, around a Counterpart or the path it needs, such as a plug, cable or adapter. Shown in the Assembly.
+_Avoid_: Clearance zone, no-go area
 
 **Assembly**:
 A Design's Parts shown in their final, mated positions together with stand-ins for their Counterparts, used to review Fit and test the Design. Never exported or printed.

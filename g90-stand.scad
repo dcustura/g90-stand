@@ -1,0 +1,441 @@
+// Flat-pack stand for a Xiegu G90: holds the radio upright on the ends of its
+// rear handles, control panel up, for portable operation.
+//
+// Two Parts, all part_t thick, joined by halving (egg-crate) joints:
+//   Rail  (print 2): lies in the XZ plane at y = ±rail_y, under the long edges
+//                    of the rear panel; its towers carry the handle ends.
+//   Cross (print 1): lies in the YZ plane at x = 0, crossing both Rails.
+// Assembly order: stand the Cross on edge, then drop both Rails onto it.
+//
+// The SO-239 elbow and the Powerpole DC plug hang into the channel between
+// the Rails and run outward along it, under the handles; the radio sits as
+// low as they allow (panel_z is derived).
+//
+// Coordinates: x along the body width, y along the body depth, z up from the
+// table. Parts are modelled flat (profile in XY, thickness in Z); the
+// Assembly stands them up.
+
+/* [Selection] */
+// What to render: the Assembly for review, the Layout for export, one Part, a Test Piece, or the collision check (must render empty).
+part = "assembly"; // [assembly, layout, rail, cross, test_joint, test_handle_grip, collisions]
+// Cut the Assembly through the cable channel (keeps y >= 0)
+section = false;
+
+/* [Counterpart: G90] */
+body_w = 120;
+body_d = 45;
+body_l = 210;
+// Thickness of each rear handle (x)
+handle_w = 10;
+// How far the handles stick out past the rear panel
+handle_overhang = 20;
+// Height of the handles across the body depth (y)
+handle_h = 51;
+// Height of the radio's centre of gravity above the rear panel
+cg_above_panel = 105;
+
+/* [Counterpart: connectors] */
+// Half-width (y) of the connector row on the rear panel
+connector_half_d = 11.5;
+// How far the unused sockets stand off the panel
+socket_depth = 8;
+// ESTIMATE: x of the SO-239 relative to the panel centre; the elbow points outward, toward this end
+so239_x = -38.5;
+// ESTIMATE: from the panel to the axis of the elbow's horizontal leg
+elbow_drop = 31;
+// ESTIMATE: outer diameter of the elbow and its leg
+elbow_d = 19;
+// ESTIMATE: x of the Powerpole DC plug relative to the panel centre; its leads run outward, toward this end
+dc_x = 40;
+// ESTIMATE: from the panel to the lowest point of the Powerpole and its lead bend
+dc_drop = 35;
+// ESTIMATE: width of the Powerpole housing
+dc_d = 16;
+// ESTIMATE: thickness of the DC lead bundle running out under the handle
+dc_lead_d = 6;
+
+/* [Stand layout] */
+// Air between the lowest plug and the table
+floor_gap = 3;
+// Minimum gap between a cable run and the handle above it
+handle_gap = 1;
+// Minimum gap between a plug or cable and the Rails' inner faces
+channel_gap = 1;
+// Rail centre plane, inset from the long edge of the rear panel
+rail_inset = 3;
+// Height where the halving joints meet: Cross below, Rail above
+joint_z = 20;
+// Finger height above the support level
+finger_h = 45;
+// Finger width
+finger_w = 12;
+// Lead-in chamfer at the top of each finger
+finger_lead = 3;
+// Height where the gussets finish at each Part's end
+gusset_end_h = 10;
+// Gusset Bézier control point, outward from the finger's outer face
+gusset_ctrl_dx = 8;
+
+/* [Rail] */
+rail_half_l = 105;
+// Where the web steps down to the end towers (x)
+tower_x = 56;
+// Radius of the relief notch at the inside corner of each finger root
+finger_relief = 1.5;
+
+/* [Cross] */
+cross_half_l = 100;
+// Width of the locating posts just inside the slots
+post_w = 5;
+// Gap between the rear panel and the Rail web, Cross wings and posts
+wing_gap = 2;
+
+/* [Joints and Fit] */
+part_t = 5;
+// Added to the slot width; 0.2–0.25 gives squarer joints
+joint_fit = 0.35;
+// Gap per side between the fingers and the body or handles
+finger_fit = 0.75;
+// Chamfer on the slot mouths
+slot_chamfer = 0.8;
+
+/* [Lightening holes] */
+// Radii to try, largest first
+hole_radii = [14, 11, 9, 7, 5.5];
+// Minimum material between a hole and any edge, slot or other hole
+hole_margin = 6;
+// Pitch of the candidate grid for hole centres
+hole_step = 2;
+// Fraction of a Part's volume that is plastic after slicing
+fill_fraction = 0.6;
+// PETG density, g/cm³
+density = 1.27;
+
+/* [Print] */
+bed = 220;
+layout_spacing = 5;
+
+/* [Test Pieces] */
+// Length of each piece in the joint Test Piece
+test_joint_len = 40;
+// Where the handle grip Test Piece starts along the Rail (x)
+test_grip_from = 50;
+
+/* [Hidden] */
+test_pieces = ["joint", "handle_grip"];
+eps = 0.01;
+$fa = 4;
+$fs = 0.4;
+bezier_steps = 24;
+
+// The radio sits as low as its plugs allow.
+panel_z = max(elbow_drop + elbow_d / 2 + floor_gap, dc_drop + floor_gap);
+cg_z = panel_z + cg_above_panel;
+support_z = panel_z - handle_overhang;
+rail_y = body_d / 2 - rail_inset;
+slot_w = part_t + joint_fit;
+finger_top = support_z + finger_h;
+// Top of the Rail web, the Cross wings and the posts, just under the panel
+wing_z = panel_z - wing_gap;
+post_h = wing_z;
+// Top of the Cross centre, under the sockets
+cross_centre_z = panel_z - socket_depth - wing_gap;
+// Rail fingers grip the outside faces of the handles.
+rail_finger_in = body_w / 2 + handle_w + finger_fit;
+rail_finger_out = rail_finger_in + finger_w;
+// Cross fingers grip the middle of the body's wide faces.
+cross_finger_in = body_d / 2 + finger_fit;
+cross_finger_out = cross_finger_in + finger_w;
+// The Cross slot that takes the Rail at y = +rail_y
+cross_slot_in = rail_y - slot_w / 2;
+cross_slot_out = rail_y + slot_w / 2;
+
+// ---- Geometry helpers ----
+
+function bezier(p0, p1, p2, t) = (1 - t) ^ 2 * p0 + 2 * (1 - t) * t * p1 + t ^ 2 * p2;
+
+// Concave gusset from a Part's end (u_end, gusset_end_h) up to the finger's
+// top outer corner, interior points only.
+function gusset(finger_out, u_end) =
+    [for (i = [bezier_steps - 1 : -1 : 1])
+        bezier([finger_out, finger_top], [finger_out + gusset_ctrl_dx, support_z],
+               [u_end, gusset_end_h], i / bezier_steps)];
+
+// A symmetric outline from its right half, which starts off the centre line
+// and ends on it.
+function mirrored(half) =
+    concat(half, [for (i = [len(half) - 2 : -1 : 0]) [-half[i].x, half[i].y]]);
+
+function vsum(v) = len(v) == 0 ? 0 : v * [for (x = v) 1];
+
+function area(P) = abs(vsum([for (i = [0 : len(P) - 1])
+    let (a = P[i], b = P[(i + 1) % len(P)]) a.x * b.y - b.x * a.y])) / 2;
+
+function seg_dist(p, a, b) =
+    let (d = b - a, l2 = d * d, t = l2 == 0 ? 0 : max(0, min(1, (p - a) * d / l2)))
+    norm(p - (a + t * d));
+
+function edge_dist(P, p) = min([for (i = [0 : len(P) - 1]) seg_dist(p, P[i], P[(i + 1) % len(P)])]);
+
+function inside(P, p) = len([for (i = [0 : len(P) - 1])
+    let (a = P[i], b = P[(i + 1) % len(P)])
+    if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) 1]) % 2 == 1;
+
+// ---- Lightening holes ----
+// Greedy and deterministic: for each radius, largest first, scan a fixed grid
+// of centres (right half only; each hole is mirrored) and keep every centre
+// that leaves hole_margin to the outline, the obstacles and the holes so far.
+// Holes are [u, v, r].
+//
+// For a centre with u > 0, the right half of a mirrored outline is always
+// nearer than the left, so the right half closed along the centre line
+// (`right_half`) stands in for the whole outline.
+
+function right_half(half) = concat([[0, half[0].y]], half);
+
+// Each grid centre inside the half outline, with its free distance d to the
+// outline and the obstacles: [u, v, d]. Computed once for all radii.
+function hole_grid(H, obstacles) =
+    let (us = [for (p = H) p.x], vs = [for (p = H) p.y])
+    [for (u = [hole_step : hole_step : max(us)])
+        for (v = [min(vs) + hole_step : hole_step : max(vs)])
+            let (p = [u, v])
+            if (inside(H, p))
+                [u, v, min(concat([edge_dist(H, p)], [for (o = obstacles) norm(p - [o.x, o.y]) - o[2]]))]];
+
+function hole_candidates(grid, r) =
+    [for (g = grid) if (g.x >= r + hole_margin / 2 && g[2] >= r + hole_margin) [g.x, g.y]];
+
+function hole_clear(p, r, holes) =
+    len([for (h = holes) if (norm(p - [h.x, h.y]) < r + h[2] + hole_margin) 1]) == 0;
+
+function pick_holes(c, r, i = 0, holes = []) =
+    i >= len(c) ? holes
+    : pick_holes(c, r, i + 1, hole_clear(c[i], r, holes) ? concat(holes, [[c[i].x, c[i].y, r]]) : holes);
+
+function place_holes(grid, i = 0, holes = []) =
+    i >= len(hole_radii) ? holes
+    : place_holes(grid, i + 1, pick_holes(hole_candidates(grid, hole_radii[i]), hole_radii[i], 0, holes));
+
+function with_mirrors(holes) = concat(holes, [for (h = holes) [-h.x, h.y, h[2]]]);
+
+// ---- Outlines (u along the Part, v = height above the table) ----
+
+rail_half = concat(
+    [[slot_w / 2, joint_z], [slot_w / 2, slot_chamfer], [slot_w / 2 + slot_chamfer, 0],
+     [rail_half_l, 0], [rail_half_l, gusset_end_h]],
+    gusset(rail_finger_out, rail_half_l),
+    [[rail_finger_out, finger_top],
+     [rail_finger_in + finger_lead, finger_top], [rail_finger_in, finger_top - finger_lead],
+     [rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
+rail_outline = mirrored(rail_half);
+
+rail_reliefs = [[rail_finger_in, support_z, finger_relief], [-rail_finger_in, support_z, finger_relief]];
+
+cross_half = concat(
+    [[cross_half_l, 0], [cross_half_l, gusset_end_h]],
+    gusset(cross_finger_out, cross_half_l),
+    [[cross_finger_out, finger_top],
+     [cross_finger_in + finger_lead, finger_top], [cross_finger_in, finger_top - finger_lead],
+     [cross_finger_in, wing_z], [cross_slot_out + slot_chamfer, wing_z],
+     [cross_slot_out, wing_z - slot_chamfer], [cross_slot_out, joint_z],
+     [cross_slot_in, joint_z], [cross_slot_in, post_h - slot_chamfer],
+     [cross_slot_in - slot_chamfer, post_h], [cross_slot_in - post_w, post_h],
+     [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
+cross_outline = mirrored(cross_half);
+
+rail_holes = with_mirrors(place_holes(hole_grid(right_half(rail_half), rail_reliefs)));
+cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), [])));
+
+// ---- Design rules ----
+
+assert(joint_fit >= 0 && finger_fit >= 0, "joint_fit and finger_fit must not be negative");
+assert(joint_z >= part_t && joint_z > slot_chamfer, "joint_z leaves too little Cross below the joint");
+assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
+assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
+assert(cross_finger_in > cross_slot_out + slot_chamfer, "Cross finger runs into the Rail slot");
+assert(cross_slot_in - post_w > 0, "Locating posts cross the centre line");
+assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + gusset_ctrl_dx < cross_half_l,
+       "Gusset control point lies past the Part's end");
+assert(gusset_end_h < support_z, "gusset_end_h must be below the support level");
+assert(wing_gap >= 0, "wing_gap must not be negative");
+
+// The handle ends rest on the towers.
+assert(support_z < wing_z, "The towers must be lower than the web: handle_overhang too small");
+assert(tower_x <= body_w / 2, "Towers start outside the body and miss the handle ends");
+assert(rail_y + part_t / 2 <= handle_h / 2, "Rails lie outside the handle ends");
+
+// Body: |x| < body_w/2, |y| < body_d/2, z > panel_z. Both Parts stay at or
+// below wing_z under it, and the Cross fingers stand outside it.
+assert(cross_finger_in > body_d / 2, "Cross fingers enter the body");
+// Handles: body_w/2 < |x| < body_w/2 + handle_w, |y| < handle_h/2, z > support_z.
+assert(rail_finger_in > body_w / 2 + handle_w, "Rail fingers enter the handles");
+// Connector Keep-out Zone: |x| < body_w/2, |y| < connector_half_d, z > panel_z - socket_depth.
+assert(rail_y - part_t / 2 >= connector_half_d, "Rails enter the connector Keep-out Zone");
+assert(cross_slot_in - post_w >= connector_half_d, "Locating posts enter the connector Keep-out Zone");
+
+// Plug Keep-out Zones: each plug hangs from the panel at x, then its run
+// (elbow leg and coax, or DC leads) heads outward along the channel, under
+// that end's handle and out past the Part ends.
+// [name, x, hanging width, drop to lowest point, run width, drop to run top]
+plugs = [
+    ["Elbow", so239_x, elbow_d, elbow_drop + elbow_d / 2, elbow_d, elbow_drop - elbow_d / 2],
+    ["DC", dc_x, dc_d, dc_drop, dc_lead_d, dc_drop - dc_lead_d]];
+function plug_check(p) =
+    assert(abs(p[1]) - p[2] / 2 >= part_t / 2 + channel_gap,
+           str(p[0], " plug hits the Cross: move it further from x = 0"))
+    assert(max(p[2], p[4]) / 2 + channel_gap <= rail_y - part_t / 2,
+           str(p[0], " plug or run is wider than the channel between the Rails"))
+    assert(p[5] >= handle_overhang + handle_gap,
+           str(p[0], " run passes ", p[5] - handle_overhang,
+               " mm under the handle, less than handle_gap: the radio's handles block this route,",
+               " and no stand dimension can change that"))
+    true;
+plug_checks = [for (p = plugs) plug_check(p)];
+
+// Print bed.
+layout_size = [2 * max(rail_half_l, cross_half_l), 2 * finger_top + layout_spacing];
+assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed, "A Part does not fit the bed");
+assert(layout_size.x <= bed && layout_size.y <= bed, "The Layout does not fit the bed");
+
+// ---- Report ----
+
+function part_area(P, holes) = area(P) - vsum([for (h = holes) PI * h[2] ^ 2]);
+solid_g = (2 * part_area(rail_outline, rail_holes) + part_area(cross_outline, cross_holes))
+          * part_t / 1000 * density;
+
+// Distance from the centre to the nearest edge of the support polygon: the
+// hull of the Rail ends and the Cross ends.
+function line_dist(a, b) = abs(a.x * (b.y - a.y) - a.y * (b.x - a.x)) / norm(b - a);
+foot_rail = [rail_half_l, rail_y + part_t / 2];
+foot_cross = [part_t / 2, cross_half_l];
+tip = [atan(rail_half_l / cg_z), atan(cross_half_l / cg_z),
+       atan(line_dist(foot_rail, foot_cross) / cg_z)];
+
+module report() {
+    echo(str("Rear panel height: ", panel_z, " mm; support level ", support_z, " mm"));
+    echo(str("Footprint: ", 2 * rail_half_l, " x ", 2 * cross_half_l, " mm"));
+    echo(str("Lightening holes: Rail ", len(rail_holes), ", Cross ", len(cross_holes)));
+    echo(str("Weight (2 Rails + Cross, PETG): ", round(solid_g * fill_fraction), " g at fill ",
+             fill_fraction, ", ", round(solid_g), " g solid"));
+    echo(str("Tipping angle: ", round(tip[0]), "° over a Rail end, ", round(tip[1]),
+             "° over a Cross end, ", round(tip[2]), "° diagonally (the limit)"));
+}
+
+// ---- Parts (modelled flat) ----
+
+module part_from(P, holes) {
+    linear_extrude(part_t)
+        difference() {
+            polygon(P);
+            for (h = holes) translate([h.x, h.y]) circle(h[2]);
+        }
+}
+
+module rail() part_from(rail_outline, concat(rail_reliefs, rail_holes));
+module cross() part_from(cross_outline, cross_holes);
+
+// ---- Placement in the Assembly ----
+
+module place_rail(y) translate([0, y + part_t / 2, 0]) rotate([90, 0, 0]) children();
+module place_cross() translate([-part_t / 2, 0, 0]) rotate([90, 0, 90]) children();
+
+module stand() {
+    color("SteelBlue") place_rail(rail_y) rail();
+    color("SteelBlue") place_rail(-rail_y) rail();
+    color("Orange") place_cross() cross();
+}
+
+// ---- Counterparts and Keep-out Zones (stand-ins) ----
+
+handle_stand_in_l = 80;
+zone_reach = max(rail_half_l, cross_half_l) + 20;
+
+module body() translate([-body_w / 2, -body_d / 2, panel_z]) cube([body_w, body_d, body_l]);
+
+module handles()
+    for (s = [-1, 1])
+        translate([s > 0 ? body_w / 2 : -body_w / 2 - handle_w, -handle_h / 2, support_z])
+            cube([handle_w, handle_h, handle_stand_in_l]);
+
+module connector_zone()
+    translate([-body_w / 2, -connector_half_d, panel_z - socket_depth])
+        cube([body_w, 2 * connector_half_d, socket_depth]);
+
+// A plug hanging from the panel, then its run outward along x past the Part ends.
+module plug_zone(p) {
+    x = p[1];
+    translate([x - p[2] / 2, -p[2] / 2, panel_z - p[3]]) cube([p[2], p[2], p[3]]);
+    translate([x < 0 ? -zone_reach : x, -p[4] / 2, panel_z - p[3]])
+        cube([zone_reach - abs(x), p[4], p[3] - p[5]]);
+}
+
+module keep_out_zones() {
+    connector_zone();
+    for (p = plugs) plug_zone(p);
+}
+
+// ---- Views ----
+
+module assembly() {
+    report();
+    section_cut() stand();
+    %section_cut() { body(); handles(); }
+    %section_cut() color("Red", 0.3) keep_out_zones();
+}
+
+module section_cut() {
+    if (section)
+        for (i = [0 : $children - 1])
+            intersection() {
+                children(i);
+                translate([-2 * zone_reach, 0, -1]) cube([4 * zone_reach, 2 * zone_reach, 400]);
+            }
+    else
+        children();
+}
+
+// Everything that overlaps a Counterpart or Keep-out Zone; must be empty.
+// The handles are lifted by eps: their ends rest on the towers by design.
+module collisions() intersection() {
+    stand();
+    union() { body(); translate([0, 0, eps]) handles(); keep_out_zones(); }
+}
+
+module layout() {
+    rail();
+    translate([0, finger_top + layout_spacing, 0]) cross();
+}
+
+// ---- Test Pieces ----
+
+// The children between u0 and u1, below height v1.
+module span(u0, u1, v1 = 1000)
+    intersection() {
+        children();
+        translate([u0, -eps, -eps]) cube([u1 - u0, v1 + eps, part_t + 2 * eps]);
+    }
+
+// Both halves of a joint, side by side: the Rail around its slot and the
+// Cross around one of its slots, cut at the web height.
+module test_joint() {
+    span(-test_joint_len / 2, test_joint_len / 2, wing_z) rail();
+    translate([test_joint_len + layout_spacing - rail_y, 0, 0])
+        span(rail_y - test_joint_len / 2, rail_y + test_joint_len / 2, wing_z) cross();
+}
+
+// One Rail end with its tower and finger.
+module test_handle_grip()
+    translate([-test_grip_from, 0, 0]) span(test_grip_from, rail_half_l) rail();
+
+// ---- Selection ----
+
+if (part == "manifest") echo(test_pieces = test_pieces);
+else if (part == "assembly") assembly();
+else if (part == "layout") layout();
+else if (part == "rail") rail();
+else if (part == "cross") cross();
+else if (part == "test_joint") test_joint();
+else if (part == "test_handle_grip") test_handle_grip();
+else if (part == "collisions") collisions();
+else assert(false, str("Unknown part: ", part));
