@@ -3,7 +3,7 @@
     "allow": [
       "Bash(openscad:*)",
       "Bash(make:*)",
-      "Bash(python3:*)",
+      "Bash(python3 tools/exports.py:*)",
       "Bash(mkdir -p build/check)",
       "Bash(ls:*)",
       "Bash(cat:*)",
