@@ -1,15 +1,26 @@
 // Flat-pack stand for a Xiegu G90: holds the radio upright on the ends of its
 // rear handles, control panel up, for portable operation.
 //
-// Two Parts, all part_t thick, joined by halving (egg-crate) joints:
-//   Rail  (print 2): lies in the XZ plane at y = ±rail_y, under the long edges
-//                    of the rear panel; its towers carry the handle ends.
-//   Cross (print 1): lies in the YZ plane at x = 0, crossing both Rails.
-// Assembly order: stand the Cross on edge, then drop both Rails onto it.
+// Three Parts, joined by halving (egg-crate) joints and tabs in slots:
+//   Rail  (print 2): part_t thick, lies in the XZ plane at y = ±rail_y, under
+//                    the long edges of the rear panel; its towers carry the
+//                    handle ends.
+//   Cross (print 1): part_t thick, lies in the YZ plane at x = 0, crossing
+//                    both Rails.
+//   Base  (print 1): base_t thick, lies flat on the table under the channel;
+//                    the Rails stand on it and the Cross straddles it.
+// Assembly order: lay the Base down, stand the Cross in its centre slot, then
+// drop both Rails onto the Cross and into the Base.
 //
 // The SO-239 elbow and the Powerpole DC plug hang into the channel between
 // the Rails and run outward along it, under the handles; the radio sits as
-// low as they allow (panel_z is derived).
+// low as they allow above the Base (panel_z is derived).
+//
+// The Base is a strip under the channel, not a plate under the whole
+// footprint: it only has to keep bumps in an uneven surface away from the
+// plugs. The Cross ends step down past it and stay on the table as outrigger
+// feet, which keeps the tipping angles, seats better on uneven ground than a
+// wide rigid sheet, and lets the Base share the print bed with the other Parts.
 //
 // Coordinates: x along the body width, y along the body depth, z up from the
 // table. Parts are modelled flat (profile in XY, thickness in Z); the
@@ -17,7 +28,7 @@
 
 /* [Selection] */
 // What to render: the Assembly for review, the Layout for export, one Part, a Test Piece, or the collision check (must render empty).
-part = "assembly"; // [assembly, layout, rail, cross, test_joint, test_handle_grip, collisions]
+part = "assembly"; // [assembly, layout, rail, cross, base, test_joint, test_handle_grip, test_base_slot, collisions]
 // Cut the Assembly through the cable channel (keeps y >= 0)
 section = false;
 
@@ -55,7 +66,7 @@ dc_d = 16;
 dc_lead_d = 6;
 
 /* [Stand layout] */
-// Air between the lowest plug and the table
+// Air between the lowest plug and the top of the Base
 floor_gap = 3;
 // Minimum gap between a cable run and the handle above it
 handle_gap = 1;
@@ -90,9 +101,18 @@ post_w = 5;
 // Gap between the rear panel and the Rail web, Cross wings and posts
 wing_gap = 2;
 
+/* [Base] */
+base_t = 3;
+// Material outside the Rail slots and their corner reliefs, along the Base's long edges
+base_rim = 6;
+// Length of each tab on the Rails and the Cross that drops into a Base slot
+tab_l = 20;
+// Radius of the relief holes in the corners of the Base slots (0 for none)
+slot_relief = 1;
+
 /* [Joints and Fit] */
 part_t = 5;
-// Added to the slot width; 0.2–0.25 gives squarer joints
+// Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
 joint_fit = 0.35;
 // Gap per side between the fingers and the body or handles
 finger_fit = 0.75;
@@ -120,16 +140,18 @@ layout_spacing = 5;
 test_joint_len = 40;
 // Where the handle grip Test Piece starts along the Rail (x)
 test_grip_from = 50;
+// Height of the Rail and Cross pieces in the Base slot Test Piece
+test_base_h = 15;
 
 /* [Hidden] */
-test_pieces = ["joint", "handle_grip"];
+test_pieces = ["joint", "handle_grip", "base_slot"];
 eps = 0.01;
 $fa = 4;
 $fs = 0.4;
 bezier_steps = 24;
 
-// The radio sits as low as its plugs allow.
-panel_z = max(elbow_drop + elbow_d / 2 + floor_gap, dc_drop + floor_gap);
+// The radio sits as low as its plugs allow above the Base.
+panel_z = base_t + max(elbow_drop + elbow_d / 2 + floor_gap, dc_drop + floor_gap);
 cg_z = panel_z + cg_above_panel;
 support_z = panel_z - handle_overhang;
 rail_y = body_d / 2 - rail_inset;
@@ -149,6 +171,18 @@ cross_finger_out = cross_finger_in + finger_w;
 // The Cross slot that takes the Rail at y = +rail_y
 cross_slot_in = rail_y - slot_w / 2;
 cross_slot_out = rail_y + slot_w / 2;
+// Printed slot corners fill in, so a square tab can't reach them. Each
+// corner gets a relief hole through it, centred on the diagonal into the
+// slot; it cuts relief_bite into each wall.
+relief_bite = slot_relief * (1 - 1 / sqrt(2));
+// The Base: a strip under the channel, as long as the Rails.
+base_half_w = rail_y + slot_w / 2 + relief_bite + base_rim;
+// The notch in the Cross that straddles the Base
+cross_notch = base_half_w + joint_fit;
+// Rail tabs sit under the towers, where the handle ends bear down.
+rail_tab_x = (tower_x + rail_finger_in) / 2;
+// The Base slots take a tab of tab_l, with joint_fit.
+base_slot_l = tab_l + joint_fit;
 
 // ---- Geometry helpers ----
 
@@ -221,9 +255,12 @@ function with_mirrors(holes) = concat(holes, [for (h = holes) [-h.x, h.y, h[2]]]
 
 // ---- Outlines (u along the Part, v = height above the table) ----
 
+// The Rail stands on the Base, with a tab down into it under each tower.
 rail_half = concat(
-    [[slot_w / 2, joint_z], [slot_w / 2, slot_chamfer], [slot_w / 2 + slot_chamfer, 0],
-     [rail_half_l, 0], [rail_half_l, gusset_end_h]],
+    [[slot_w / 2, joint_z], [slot_w / 2, base_t + slot_chamfer], [slot_w / 2 + slot_chamfer, base_t],
+     [rail_tab_x - tab_l / 2, base_t], [rail_tab_x - tab_l / 2, 0],
+     [rail_tab_x + tab_l / 2, 0], [rail_tab_x + tab_l / 2, base_t],
+     [rail_half_l, base_t], [rail_half_l, gusset_end_h]],
     gusset(rail_finger_out, rail_half_l),
     [[rail_finger_out, finger_top],
      [rail_finger_in + finger_lead, finger_top], [rail_finger_in, finger_top - finger_lead],
@@ -232,8 +269,11 @@ rail_outline = mirrored(rail_half);
 
 rail_reliefs = [[rail_finger_in, support_z, finger_relief], [-rail_finger_in, support_z, finger_relief]];
 
+// The Cross straddles the Base, with one tab down into it at the centre; its
+// ends stand on the table.
 cross_half = concat(
-    [[cross_half_l, 0], [cross_half_l, gusset_end_h]],
+    [[tab_l / 2, 0], [tab_l / 2, base_t], [cross_notch, base_t], [cross_notch, 0],
+     [cross_half_l, 0], [cross_half_l, gusset_end_h]],
     gusset(cross_finger_out, cross_half_l),
     [[cross_finger_out, finger_top],
      [cross_finger_in + finger_lead, finger_top], [cross_finger_in, finger_top - finger_lead],
@@ -247,10 +287,20 @@ cross_outline = mirrored(cross_half);
 rail_holes = with_mirrors(place_holes(hole_grid(right_half(rail_half), rail_reliefs)));
 cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), [])));
 
+// The Base, flat in its final place: [x, y, length along x, width along y]
+// for each slot. One per Rail tab, and the Cross tab at the centre.
+base_slots = concat(
+    [for (sx = [-1, 1], sy = [-1, 1]) [sx * rail_tab_x, sy * rail_y, base_slot_l, slot_w]],
+    [[0, 0, slot_w, base_slot_l]]);
+// A relief at each corner of each slot.
+base_reliefs = slot_relief > 0 ? [for (s = base_slots, cx = [-1, 1], cy = [-1, 1])
+    [s.x + cx * (s[2] / 2 - slot_relief / sqrt(2)), s.y + cy * (s[3] / 2 - slot_relief / sqrt(2)), slot_relief]] : [];
+
 // ---- Design rules ----
 
 assert(joint_fit >= 0 && finger_fit >= 0, "joint_fit and finger_fit must not be negative");
-assert(joint_z >= part_t && joint_z > slot_chamfer, "joint_z leaves too little Cross below the joint");
+assert(joint_z - base_t >= part_t && joint_z - base_t > slot_chamfer,
+       "joint_z leaves too little Cross below the joint, above the Base");
 assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
 assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
 assert(cross_finger_in > cross_slot_out + slot_chamfer, "Cross finger runs into the Rail slot");
@@ -259,6 +309,18 @@ assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + guss
        "Gusset control point lies past the Part's end");
 assert(gusset_end_h < support_z, "gusset_end_h must be below the support level");
 assert(wing_gap >= 0, "wing_gap must not be negative");
+
+// The Base and its tabs.
+assert(base_t > 0 && tab_l > 0, "base_t and tab_l must be positive");
+assert(gusset_end_h > base_t, "The gussets end below the top of the Base");
+assert(base_rim >= hole_margin, "base_rim leaves less than hole_margin outside the Rail slots");
+assert(slot_relief >= 0 && 2 * slot_relief <= slot_w, "slot_relief must be between 0 and half the slot width");
+assert(rail_tab_x - tab_l / 2 >= slot_w / 2 + slot_chamfer + hole_margin,
+       "Rail tab runs into the Rail's halving slot");
+assert(rail_tab_x + base_slot_l / 2 + relief_bite + hole_margin <= rail_half_l,
+       "Rail tab slot leaves less than hole_margin to the end of the Base");
+assert(tab_l / 2 <= rail_y - part_t / 2, "Cross tab reaches past the Rails' inner faces");
+assert(cross_notch + hole_margin <= cross_half_l, "The Cross is too short to step past the Base");
 
 // The handle ends rest on the towers.
 assert(support_z < wing_z, "The towers must be lower than the web: handle_overhang too small");
@@ -294,20 +356,21 @@ function plug_check(p) =
 plug_checks = [for (p = plugs) plug_check(p)];
 
 // Print bed.
-layout_size = [2 * max(rail_half_l, cross_half_l), 2 * finger_top + layout_spacing];
+layout_size = [2 * max(rail_half_l, cross_half_l), 2 * finger_top + 2 * base_half_w + 2 * layout_spacing];
 assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed, "A Part does not fit the bed");
 assert(layout_size.x <= bed && layout_size.y <= bed, "The Layout does not fit the bed");
 
 // ---- Report ----
 
 function part_area(P, holes) = area(P) - vsum([for (h = holes) PI * h[2] ^ 2]);
-solid_g = (2 * part_area(rail_outline, rail_holes) + part_area(cross_outline, cross_holes))
-          * part_t / 1000 * density;
+base_area = 2 * rail_half_l * 2 * base_half_w - vsum([for (s = base_slots) s[2] * s[3]]);
+solid_g = ((2 * part_area(rail_outline, rail_holes) + part_area(cross_outline, cross_holes)) * part_t
+           + base_area * base_t) / 1000 * density;
 
 // Distance from the centre to the nearest edge of the support polygon: the
-// hull of the Rail ends and the Cross ends.
+// hull of the Base corners and the Cross ends.
 function line_dist(a, b) = abs(a.x * (b.y - a.y) - a.y * (b.x - a.x)) / norm(b - a);
-foot_rail = [rail_half_l, rail_y + part_t / 2];
+foot_rail = [rail_half_l, base_half_w];
 foot_cross = [part_t / 2, cross_half_l];
 tip = [atan(rail_half_l / cg_z), atan(cross_half_l / cg_z),
        atan(line_dist(foot_rail, foot_cross) / cg_z)];
@@ -316,7 +379,7 @@ module report() {
     echo(str("Rear panel height: ", panel_z, " mm; support level ", support_z, " mm"));
     echo(str("Footprint: ", 2 * rail_half_l, " x ", 2 * cross_half_l, " mm"));
     echo(str("Lightening holes: Rail ", len(rail_holes), ", Cross ", len(cross_holes)));
-    echo(str("Weight (2 Rails + Cross, PETG): ", round(solid_g * fill_fraction), " g at fill ",
+    echo(str("Weight (2 Rails + Cross + Base, PETG): ", round(solid_g * fill_fraction), " g at fill ",
              fill_fraction, ", ", round(solid_g), " g solid"));
     echo(str("Tipping angle: ", round(tip[0]), "° over a Rail end, ", round(tip[1]),
              "° over a Cross end, ", round(tip[2]), "° diagonally (the limit)"));
@@ -335,6 +398,14 @@ module part_from(P, holes) {
 module rail() part_from(rail_outline, concat(rail_reliefs, rail_holes));
 module cross() part_from(cross_outline, cross_holes);
 
+module base()
+    linear_extrude(base_t)
+        difference() {
+            square([2 * rail_half_l, 2 * base_half_w], center = true);
+            for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
+            for (h = base_reliefs) translate([h.x, h.y]) circle(h[2]);
+        }
+
 // ---- Placement in the Assembly ----
 
 module place_rail(y) translate([0, y + part_t / 2, 0]) rotate([90, 0, 0]) children();
@@ -344,6 +415,7 @@ module stand() {
     color("SteelBlue") place_rail(rail_y) rail();
     color("SteelBlue") place_rail(-rail_y) rail();
     color("Orange") place_cross() cross();
+    color("SeaGreen") base();
 }
 
 // ---- Counterparts and Keep-out Zones (stand-ins) ----
@@ -405,6 +477,7 @@ module collisions() intersection() {
 module layout() {
     rail();
     translate([0, finger_top + layout_spacing, 0]) cross();
+    translate([0, 2 * (finger_top + layout_spacing) + base_half_w, 0]) base();
 }
 
 // ---- Test Pieces ----
@@ -428,6 +501,27 @@ module test_joint() {
 module test_handle_grip()
     translate([-test_grip_from, 0, 0]) span(test_grip_from, rail_half_l) rail();
 
+// The Base between x0 and x1.
+module base_span(x0, x1)
+    intersection() {
+        base();
+        translate([x0, -base_half_w - 1, -eps]) cube([x1 - x0, 2 * base_half_w + 2, base_t + 2 * eps]);
+    }
+
+// The tabs and their Base slots: a Rail end around one tab and the Cross
+// centre around its tab and one side of its notch (top row), and the Base
+// around both slots of one Rail end and around the Cross slot (bottom row).
+module test_base_slot() {
+    l = test_joint_len;
+    v1 = base_t + test_base_h;
+    translate([l / 2 - rail_tab_x, 0, 0]) span(rail_tab_x - l / 2, rail_tab_x + l / 2, v1) rail();
+    translate([l + layout_spacing + l / 2, 0, 0]) span(-l / 2, cross_notch + l / 4, v1) cross();
+    translate([0, -base_half_w - layout_spacing, 0]) {
+        translate([l / 2 - rail_tab_x, 0, 0]) base_span(rail_tab_x - l / 2, rail_tab_x + l / 2);
+        translate([l + layout_spacing + l / 2, 0, 0]) base_span(-l / 2, l / 2);
+    }
+}
+
 // ---- Selection ----
 
 if (part == "manifest") echo(test_pieces = test_pieces);
@@ -435,7 +529,9 @@ else if (part == "assembly") assembly();
 else if (part == "layout") layout();
 else if (part == "rail") rail();
 else if (part == "cross") cross();
+else if (part == "base") base();
 else if (part == "test_joint") test_joint();
 else if (part == "test_handle_grip") test_handle_grip();
+else if (part == "test_base_slot") test_base_slot();
 else if (part == "collisions") collisions();
 else assert(false, str("Unknown part: ", part));

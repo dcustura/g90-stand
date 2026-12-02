@@ -36,6 +36,10 @@
             "cross_half_l": "100",
             "post_w": "5",
             "wing_gap": "2",
+            "base_t": "3",
+            "base_rim": "6",
+            "tab_l": "20",
+            "slot_relief": "1",
             "part_t": "5",
             "joint_fit": "0.35",
             "finger_fit": "0.75",
@@ -48,7 +52,8 @@
             "bed": "220",
             "layout_spacing": "5",
             "test_joint_len": "40",
-            "test_grip_from": "50"
+            "test_grip_from": "50",
+            "test_base_h": "15"
         },
         "measured": {
             "part": "assembly",
@@ -85,6 +90,10 @@
             "cross_half_l": "100",
             "post_w": "5",
             "wing_gap": "2",
+            "base_t": "3",
+            "base_rim": "6",
+            "tab_l": "20",
+            "slot_relief": "1",
             "part_t": "5",
             "joint_fit": "0.35",
             "finger_fit": "0.75",
@@ -97,7 +106,8 @@
             "bed": "220",
             "layout_spacing": "5",
             "test_joint_len": "40",
-            "test_grip_from": "50"
+            "test_grip_from": "50",
+            "test_base_h": "15"
         }
     }
 }

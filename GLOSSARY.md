@@ -32,6 +32,10 @@ _Avoid_: Preset, parameter set
 One single solid, printable as a separate piece. A Design may call for several identical copies of a Part; the Layout holds one of each, the Plate holds the copies.
 _Avoid_: Model, piece, component
 
+**Base**:
+A flat Part the rest of a stand rests on, closing off from below the space where Counterparts hang near the ground.
+_Avoid_: Plate, floor, bottom plate
+
 **Counterpart**:
 A non-printed object a Part must Fit against, such as a mast section, a circuit board or a screw. Described by Parameters, so it can differ between Variants; a Design may have several.
 _Avoid_: Host, mount, fixture, hardware, target
@@ -63,5 +67,5 @@ The geometry file of one Design's Layout or Test Piece, rendered with one Varian
 _Avoid_: Output, model file, render
 
 **Plate**:
-A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings. Lives downstream of design; made by hand in the slicer.
+A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings. Lives downstream of design; made by hand in the slicer. Never a printed Part; a flat Part underneath is a Base.
 _Avoid_: Print job, bed, build plate file
