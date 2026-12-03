@@ -45,50 +45,50 @@ def test_pieces(design):
     return json.loads(match.group(1)) if match else []
 
 
+def rule(out, deps, *cmds):
+    """Print a make rule that makes out's directory, then runs each command."""
+    print(f"{out}: {' '.join(deps)}")
+    # mkdir in the recipe, not as a prerequisite: `make clean all` deletes build/ mid-run.
+    print(f"\t@mkdir -p {shlex.quote(str(Path(out).parent))}")
+    for cmd in cmds:
+        print("\t" + shlex.join(cmd).replace("$", "$$"))
+    print()
+
+
 exports = []
-for design in sorted(Path(".").glob("*.scad")):
-    variants_file = design.with_suffix(".json")
-    deps = [str(design)] + ([str(variants_file)] if variants_file.exists() else [])
-    # (value of the `part` Parameter, file-name suffix)
-    views = [("layout", "")] + [(f"test_{name}", f"-{slug(name)}") for name in test_pieces(design)]
-    for variant_slug, variant_name in variants(variants_file).items():
-        variant_args = ["-p", str(variants_file), "-P", variant_name] if variant_name else []
-        for part_value, suffix in views:
-            out = f"{build}/{design.stem}-{variant_slug}{suffix}.{export_format}"
-            cmd = [openscad, "--hardwarnings", "-q", "-o", out, "-d", f"{out}.d",
-                   *variant_args, "-D", f'part="{part_value}"', str(design)]
-            exports.append(out)
-            print(f"{out}: {' '.join(deps)}")
-            # mkdir in the recipe, not as a prerequisite: `make clean all` deletes build/ mid-run.
-            print(f"\t@mkdir -p {shlex.quote(build)}")
-            print("\t" + shlex.join(cmd).replace("$", "$$"))
-            print()
-
-print("EXPORTS := " + " ".join(exports))
-print()
-
-# Two Illustrations per Design, its Assembly and its Layout, of its first Variant (or
-# its defaults). Fully rendered, so the Assembly's `%` Counterparts and Keep-out Zones
-# drop out. They are committed under docs/ for the README, so only `make illustrations`
-# builds them.
 illustrations = []
 for design in sorted(Path(".").glob("*.scad")):
     variants_file = design.with_suffix(".json")
     deps = [str(design)] + ([str(variants_file)] if variants_file.exists() else [])
-    variant_name = next(iter(variants(variants_file).values()))
-    variant_args = ["-p", str(variants_file), "-P", variant_name] if variant_name else []
+    design_variants = variants(variants_file)
+
+    def variant_args(name):
+        return ["-p", str(variants_file), "-P", name] if name else []
+
+    # (value of the `part` Parameter, file-name suffix)
+    views = [("layout", "")] + [(f"test_{name}", f"-{slug(name)}") for name in test_pieces(design)]
+    for variant_slug, variant_name in design_variants.items():
+        for part_value, suffix in views:
+            out = f"{build}/{design.stem}-{variant_slug}{suffix}.{export_format}"
+            exports.append(out)
+            rule(out, deps, [openscad, "--hardwarnings", "-q", "-o", out, "-d", f"{out}.d",
+                             *variant_args(variant_name), "-D", f'part="{part_value}"', str(design)])
+
+    # Two Illustrations per Design, its Assembly and its Layout, of its first Variant (or
+    # its defaults). Fully rendered, so the Assembly's `%` Counterparts and Keep-out Zones
+    # drop out. They are committed under docs/ for the README, so only `make illustrations`
+    # builds them.
+    first_variant = next(iter(design_variants.values()))
     for view in ("assembly", "layout"):
         out = f"docs/{design.stem}-{view}.png"
-        cmd = [openscad, "--hardwarnings", "-q", "--render", "-o", out, *variant_args,
-               "-D", f'part="{view}"', "--camera=0,0,0,60,0,25,0", "--viewall", "--autocenter",
-               "--imgsize=2400,1600", str(design)]
-        # --viewall leaves a wide margin; trim it and pad evenly in the background colour.
-        trim = ["mogrify", "-trim", "+repage", "-bordercolor", "#ffffe5", "-border", "60", out]
         illustrations.append(out)
-        print(f"{out}: {' '.join(deps)}")
-        print("\t@mkdir -p docs")
-        print("\t" + shlex.join(cmd).replace("$", "$$"))
-        print("\t" + shlex.join(trim).replace("$", "$$"))
-        print()
+        rule(out, deps,
+             [openscad, "--hardwarnings", "-q", "--render", "-o", out, *variant_args(first_variant),
+              "-D", f'part="{view}"', "--camera=0,0,0,60,0,25,0", "--viewall", "--autocenter",
+              "--imgsize=2400,1600", str(design)],
+             # --viewall leaves a wide margin; trim it and pad evenly in the background colour.
+             ["mogrify", "-trim", "+repage", "-bordercolor", "#ffffe5", "-border", "60", out])
 
+print("EXPORTS := " + " ".join(exports))
+print()
 print("ILLUSTRATIONS := " + " ".join(illustrations))

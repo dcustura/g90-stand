@@ -171,7 +171,6 @@ slot_w = part_t + joint_fit;
 finger_top = support_z + finger_h;
 // Top of the Rail web, the Cross wings and the posts, just under the panel
 wing_z = panel_z - wing_gap;
-post_h = wing_z;
 // Top of the Cross centre, under the sockets
 cross_centre_z = panel_z - socket_depth - wing_gap;
 // Rail fingers grip the outside faces of the handles.
@@ -267,23 +266,25 @@ function hole_grid(H, obstacles) =
          need = min(hole_radii) + hole_margin,
          mid = hole_step * (1 + (prune_cells - 1) / 2),
          edges = edges_of(H),
-         cell_v = hole_step * prune_cells,
+         cell = hole_step * prune_cells,
          // Per row of cells, the edges that span part of its heights: the
          // only ones the inside test can count for a centre in that row.
          rows = [for (b = [0 : ceil(len(fv) / prune_cells) - 1])
-             let (lo = v0 + cell_v * b + hole_step - eps, hi = lo + cell_v + 2 * eps)
+             let (lo = v0 + cell * b + hole_step - eps, hi = lo + cell + 2 * eps)
              [for (s = edges) if (max(s[0].y, s[1].y) >= lo && min(s[0].y, s[1].y) <= hi) s]],
          // Per cell: [state, near edges]. State 0: no centre can take a
          // hole; 1: all inside; 2: test each.
          cells = [for (a = [0 : ceil(len(fu) / prune_cells) - 1])
              [for (b = [0 : len(rows) - 1])
-                 let (c = [hole_step * prune_cells * a + mid, v0 + cell_v * b + mid])
+                 let (c = [cell * a + mid, v0 + cell * b + mid])
                  crossings(rows[b], c) % 2 == 0 ? [0]
-                 : let (ds = edge_dists(edges, c),
-                        e = min(ds),
-                        near = [for (i = [0 : len(edges) - 1]) if (ds[i] <= e + 2 * prune_reach + eps) edges[i]])
+                 // The row's edges are some of all edges, so their nearest
+                 // bounds e from above: often enough to rule the cell out.
+                 : min(edge_dists(rows[b], c)) + prune_reach + eps < need ? [0]
+                 : let (ds = edge_dists(edges, c), e = min(ds))
                    e + prune_reach + eps < need ? [0]
-                   : [e > prune_reach + eps ? 1 : 2, near]]])
+                   : [e > prune_reach + eps ? 1 : 2,
+                      [for (i = [0 : len(edges) - 1]) if (ds[i] <= e + 2 * prune_reach + eps) edges[i]]]]])
     // The centres in the same order as the full grid: u, then v.
     [for (i = [0 : len(fu) - 1])
         let (col = cells[floor(i / prune_cells)])
@@ -326,7 +327,7 @@ rail_half = concat(
      [rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
-rail_reliefs = [[rail_finger_in, support_z, finger_relief], [-rail_finger_in, support_z, finger_relief]];
+rail_reliefs = with_mirrors([[rail_finger_in, support_z, finger_relief]]);
 
 // The Cross straddles the Base, with one tab down into it at the centre; its
 // ends stand on the table.
@@ -338,8 +339,8 @@ cross_half = concat(
      [cross_finger_in + finger_lead, finger_top], [cross_finger_in, finger_top - finger_lead],
      [cross_finger_in, wing_z], [cross_slot_out + slot_chamfer, wing_z],
      [cross_slot_out, wing_z - slot_chamfer], [cross_slot_out, joint_z],
-     [cross_slot_in, joint_z], [cross_slot_in, post_h - slot_chamfer],
-     [cross_slot_in - slot_chamfer, post_h], [cross_slot_in - post_w, post_h],
+     [cross_slot_in, joint_z], [cross_slot_in, wing_z - slot_chamfer],
+     [cross_slot_in - slot_chamfer, wing_z], [cross_slot_in - post_w, wing_z],
      [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
 cross_outline = mirrored(cross_half);
 
@@ -415,7 +416,10 @@ function plug_check(p) =
 plug_checks = [for (p = plugs) plug_check(p)];
 
 // Print bed.
-layout_size = [2 * max(rail_half_l, cross_half_l), 2 * finger_top + 2 * base_half_w + 2 * layout_spacing];
+// Where each Part sits across the Layout (y): Rail, then Cross, then Base.
+layout_cross_y = finger_top + layout_spacing;
+layout_base_y = 2 * layout_cross_y + base_half_w;
+layout_size = [2 * max(rail_half_l, cross_half_l), layout_base_y + base_half_w];
 assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed, "A Part does not fit the bed");
 assert(layout_size.x <= bed && layout_size.y <= bed, "The Layout does not fit the bed");
 
@@ -446,24 +450,23 @@ module report() {
 
 // ---- Parts (modelled flat) ----
 
-module part_from(P, holes) {
-    linear_extrude(part_t, convexity = convexity)
+// The first child, t thick, less the other children and round holes [u, v, r].
+module part_from(t, holes)
+    linear_extrude(t, convexity = convexity)
         difference() {
-            polygon(P);
+            children(0);
+            if ($children > 1) children([1 : $children - 1]);
             for (h = holes) translate([h.x, h.y]) circle(h[2]);
         }
-}
 
-module rail() part_from(rail_outline, concat(rail_reliefs, rail_holes));
-module cross() part_from(cross_outline, cross_holes);
+module rail() part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
+module cross() part_from(part_t, cross_holes) polygon(cross_outline);
 
 module base()
-    linear_extrude(base_t, convexity = convexity)
-        difference() {
-            square([2 * rail_half_l, 2 * base_half_w], center = true);
-            for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
-            for (h = base_reliefs) translate([h.x, h.y]) circle(h[2]);
-        }
+    part_from(base_t, base_reliefs) {
+        square([2 * rail_half_l, 2 * base_half_w], center = true);
+        for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
+    }
 
 // ---- Placement in the Assembly ----
 
@@ -471,8 +474,7 @@ module place_rail(y) translate([0, y + part_t / 2, 0]) rotate([90, 0, 0]) childr
 module place_cross() translate([-part_t / 2, 0, 0]) rotate([90, 0, 90]) children();
 
 module stand() {
-    color(rail_color) place_rail(rail_y) rail();
-    color(rail_color) place_rail(-rail_y) rail();
+    for (y = [rail_y, -rail_y]) color(rail_color) place_rail(y) rail();
     color(cross_color) place_cross() cross();
     color(base_color) base();
 }
@@ -515,16 +517,14 @@ module assembly() {
     %section_cut() color("Red", 0.3) keep_out_zones();
 }
 
-module section_cut() {
+module section_cut()
     if (section)
-        for (i = [0 : $children - 1])
-            intersection() {
-                children(i);
-                translate([-2 * zone_reach, 0, -1]) cube([4 * zone_reach, 2 * zone_reach, 400]);
-            }
+        intersection() {
+            children();
+            translate([-2 * zone_reach, 0, -1]) cube([4 * zone_reach, 2 * zone_reach, panel_z + body_l + 2]);
+        }
     else
         children();
-}
 
 // Everything that overlaps a Counterpart or Keep-out Zone; must be empty.
 // The handles are lifted by eps: their ends rest on the towers by design.
@@ -535,17 +535,18 @@ module collisions() intersection() {
 
 module layout() {
     color(rail_color) rail();
-    color(cross_color) translate([0, finger_top + layout_spacing, 0]) cross();
-    color(base_color) translate([0, 2 * (finger_top + layout_spacing) + base_half_w, 0]) base();
+    color(cross_color) translate([0, layout_cross_y, 0]) cross();
+    color(base_color) translate([0, layout_base_y, 0]) base();
 }
 
 // ---- Test Pieces ----
 
-// The children between u0 and u1, below height v1.
+// The children between u0 and u1, below height v1 (a flat Part lies in the
+// u-v plane).
 module span(u0, u1, v1 = 1000)
     intersection() {
         children();
-        translate([u0, -eps, -eps]) cube([u1 - u0, v1 + eps, part_t + 2 * eps]);
+        translate([u0, -1000, -1]) cube([u1 - u0, v1 + 1000, 1000]);
     }
 
 // Both halves of a joint, side by side: the Rail around its slot and the
@@ -560,24 +561,19 @@ module test_joint() {
 module test_handle_grip()
     translate([-test_grip_from, 0, 0]) span(test_grip_from, rail_half_l) rail();
 
-// The Base between x0 and x1.
-module base_span(x0, x1)
-    intersection() {
-        base();
-        translate([x0, -base_half_w - 1, -eps]) cube([x1 - x0, 2 * base_half_w + 2, base_t + 2 * eps]);
-    }
-
 // The tabs and their Base slots: a Rail end around one tab and the Cross
 // centre around its tab and one side of its notch (top row), and the Base
 // around both slots of one Rail end and around the Cross slot (bottom row).
 module test_base_slot() {
     l = test_joint_len;
     v1 = base_t + test_base_h;
-    translate([l / 2 - rail_tab_x, 0, 0]) span(rail_tab_x - l / 2, rail_tab_x + l / 2, v1) rail();
-    translate([l + layout_spacing + l / 2, 0, 0]) span(-l / 2, cross_notch + l / 4, v1) cross();
+    rail_u = [rail_tab_x - l / 2, rail_tab_x + l / 2];
+    cross_dx = l + layout_spacing + l / 2;
+    translate([-rail_u[0], 0, 0]) span(rail_u[0], rail_u[1], v1) rail();
+    translate([cross_dx, 0, 0]) span(-l / 2, cross_notch + l / 4, v1) cross();
     translate([0, -base_half_w - layout_spacing, 0]) {
-        translate([l / 2 - rail_tab_x, 0, 0]) base_span(rail_tab_x - l / 2, rail_tab_x + l / 2);
-        translate([l + layout_spacing + l / 2, 0, 0]) base_span(-l / 2, l / 2);
+        translate([-rail_u[0], 0, 0]) span(rail_u[0], rail_u[1]) base();
+        translate([cross_dx, 0, 0]) span(-l / 2, l / 2) base();
     }
 }
 
