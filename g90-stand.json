@@ -40,6 +40,13 @@
             "base_rim": "6",
             "tab_l": "20",
             "slot_relief": "1",
+            "snap_bite": "0.6",
+            "snap_ledge": "1.5",
+            "snap_hold_angle": "45",
+            "snap_prong_w": "4",
+            "snap_prong_l": "14",
+            "snap_slot_w": "1.2",
+            "snap_max_strain": "0.03",
             "part_t": "5",
             "joint_fit": "0.35",
             "finger_fit": "0.75",
@@ -53,7 +60,7 @@
             "layout_spacing": "5",
             "test_joint_len": "40",
             "test_grip_from": "50",
-            "test_base_h": "15"
+            "test_base_h": "5"
         },
         "measured": {
             "part": "assembly",
@@ -94,6 +101,13 @@
             "base_rim": "6",
             "tab_l": "20",
             "slot_relief": "1",
+            "snap_bite": "0.6",
+            "snap_ledge": "1.5",
+            "snap_hold_angle": "45",
+            "snap_prong_w": "4",
+            "snap_prong_l": "14",
+            "snap_slot_w": "1.2",
+            "snap_max_strain": "0.03",
             "part_t": "5",
             "joint_fit": "0.35",
             "finger_fit": "0.75",
@@ -107,7 +121,7 @@
             "layout_spacing": "5",
             "test_joint_len": "40",
             "test_grip_from": "50",
-            "test_base_h": "15"
+            "test_base_h": "5"
         }
     }
 }

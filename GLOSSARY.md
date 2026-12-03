@@ -60,6 +60,10 @@ _Avoid_: Coupon, sample, test print, section
 The deliberate gap between mating surfaces, so printed pieces slide or press together as intended.
 _Avoid_: Tolerance, clearance, play
 
+**Snap**:
+A joint where one Part flexes past a catch on another and springs back, holding the two together until deliberately released. Its interference is set separately from Fit.
+_Avoid_: Click, clip, latch, snap-fit
+
 ### Output
 
 **Export**:

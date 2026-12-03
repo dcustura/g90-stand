@@ -4,13 +4,13 @@
 
 A flat-pack, 3D-printed stand that holds a Xiegu G90 upright for portable operation: the radio stands on the ends of its rear handles, control panel up. The 90° UHF elbow on the SO-239 and the Powerpole DC plug hang into the channel between the Rails and run outward under the handles, so the radio sits as low as those plugs allow (the rear panel is about 47 mm above the table). A Base under the channel keeps stones and bumps in an uneven surface away from the plugs.
 
-Three flat Parts slot together with halving joints and tabs, with no tools or fasteners:
+Three flat Parts slot and snap together, with no tools or fasteners:
 
 - **Rail** (print 2): carries the handle ends and grips the handles from outside.
 - **Cross** (print 1): crosses both Rails and grips the wide faces of the body. Its ends step down past the Base and stand on the table as feet.
-- **Base** (print 1): a 3 mm strip under the channel; tabs on the Rails and the Cross drop into its slots.
+- **Base** (print 1): a 3 mm strip under the channel. The Rails' tabs snap into its slots, so the stand lifts as one piece; the Cross's tab drops into its centre slot and is trapped there by the Rails.
 
-To assemble, lay the Base down and stand the Cross in its centre slot, then drop both Rails onto the Cross and into the Base.
+To assemble, lay the Base down and stand the Cross in its centre slot, then press both Rails down onto the Cross until their tabs click into the Base. To take it apart, pull the Rails firmly up out of the Base.
 
 ## Building
 
@@ -24,7 +24,7 @@ Print the Test Pieces first:
 
 - `joint`: push the two pieces together to check `joint_fit`.
 - `handle_grip`: try it on a real handle to check `finger_fit` and the support height.
-- `base_slot`: push the Rail and Cross tabs into the Base pieces to check `joint_fit` on the tabs, and that the Cross notch clears the Base edge.
+- `base_snap`: push the Rail tab into its Base piece until it clicks, then pull it out again; tune `snap_bite` and `snap_hold_angle` if it is too loose or too stiff. Push the Cross tab into the other Base piece to check `joint_fit`, and that the Cross notch clears the Base edge.
 
 ## Variants
 
