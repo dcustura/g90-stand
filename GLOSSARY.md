@@ -32,6 +32,10 @@ _Avoid_: Preset, parameter set
 One single solid, printable as a separate piece. A Design may call for several identical copies of a Part; the Layout holds one of each, the Plate holds the copies.
 _Avoid_: Model, piece, component
 
+**Profile**:
+The flat outline of a Part, holes included, which its thickness extrudes; what a 2D Export (DXF, SVG) contains.
+_Avoid_: Drawing, sketch, cut path
+
 **Base**:
 A flat Part the rest of a stand rests on, closing off from below the space where Counterparts hang near the ground.
 _Avoid_: Plate, floor, bottom plate
@@ -71,5 +75,5 @@ A picture of a Design shown in the README: its Assembly without Counterparts, or
 _Avoid_: Screenshot, render, preview, hero image
 
 **Plate**:
-A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings. Lives downstream of design; made by hand in the slicer. Never a printed Part; a flat Part underneath is a Base.
+A slicer project that arranges one or more Exports on the print bed, possibly in several copies, together with print settings; or, for cutting, a laser job that nests 2D Exports on the sheet, with kerf and power settings. Lives downstream of design; made by hand in the slicer or the laser software. Never a printed Part; a flat Part underneath is a Base.
 _Avoid_: Print job, bed, build plate file

@@ -5,7 +5,8 @@ and for each Design's Illustration.
 Designs are the *.scad files in the Project root. Variants come from the
 matching <design>.json; a Design without one builds once as "default".
 Test Pieces come from the Design's `test_pieces` list, read by rendering
-it with part="manifest".
+it with part="manifest". For a 2D format (DXF, SVG) the Design renders with
+flat=true, so every Part draws its Profile.
 """
 import json
 import re
@@ -16,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 openscad, build, export_format = sys.argv[1:4]
+flat_args = ["-D", "flat=true"] if export_format in ("dxf", "svg") else []
 
 
 def slug(name):
@@ -56,7 +58,7 @@ for design in sorted(Path(".").glob("*.scad")):
         for part_value, suffix in views:
             out = f"{build}/{design.stem}-{variant_slug}{suffix}.{export_format}"
             cmd = [openscad, "--hardwarnings", "-q", "-o", out, "-d", f"{out}.d",
-                   *variant_args, "-D", f'part="{part_value}"', str(design)]
+                   *variant_args, *flat_args, "-D", f'part="{part_value}"', str(design)]
             exports.append(out)
             print(f"{out}: {' '.join(deps)}")
             # mkdir in the recipe, not as a prerequisite: `make clean all` deletes build/ mid-run.

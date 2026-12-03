@@ -23,8 +23,13 @@
 // wide rigid sheet, and lets the Base share the print bed with the other Parts.
 //
 // Coordinates: x along the body width, y along the body depth, z up from the
-// table. Parts are modelled flat (profile in XY, thickness in Z); the
-// Assembly stands them up.
+// table. Parts are modelled flat: each is its Profile (in XY) extruded by its
+// thickness (in Z); the Assembly stands them up.
+//
+// The stand can be printed or laser cut from one sheet; cut Variants set
+// base_t = part_t to the sheet's measured thickness and drop the corner
+// reliefs. With flat = true (set by `make` for 2D formats such as DXF), every
+// Part draws its Profile, so the Layout and the Test Pieces come out 2D.
 
 /* [Selection] */
 // What to render: the Assembly for review, the Layout for export, one Part, a Test Piece, or the collision check (must render empty).
@@ -126,12 +131,13 @@ hole_radii = [14, 11, 9, 7, 5.5];
 hole_margin = 6;
 // Pitch of the candidate grid for hole centres
 hole_step = 2;
-// Fraction of a Part's volume that is plastic after slicing
+// Fraction of a Part's volume that is material: plastic after slicing, 1 for sheet
 fill_fraction = 0.6;
-// PETG density, g/cm³
+// Density of the plastic or sheet, g/cm³ (PETG 1.27, birch ply about 0.68)
 density = 1.27;
 
-/* [Print] */
+/* [Print or cut] */
+// Print bed, or the short side of the laser's work area
 bed = 220;
 layout_spacing = 5;
 
@@ -145,6 +151,8 @@ test_base_h = 15;
 
 /* [Hidden] */
 test_pieces = ["joint", "handle_grip", "base_slot"];
+// Draw Profiles instead of solids, for 2D Exports; set by `make`, not a Variant.
+flat = false;
 // Each Part's colour, the same in the Assembly and the Layout.
 rail_color = "SteelBlue";
 cross_color = "Orange";
@@ -271,7 +279,8 @@ rail_half = concat(
      [rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
-rail_reliefs = [[rail_finger_in, support_z, finger_relief], [-rail_finger_in, support_z, finger_relief]];
+rail_reliefs = finger_relief > 0
+    ? [[rail_finger_in, support_z, finger_relief], [-rail_finger_in, support_z, finger_relief]] : [];
 
 // The Cross straddles the Base, with one tab down into it at the centre; its
 // ends stand on the table.
@@ -313,6 +322,8 @@ assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + guss
        "Gusset control point lies past the Part's end");
 assert(gusset_end_h < support_z, "gusset_end_h must be below the support level");
 assert(wing_gap >= 0, "wing_gap must not be negative");
+assert(finger_relief >= 0, "finger_relief must not be negative");
+assert(!flat || (part != "assembly" && part != "collisions"), str("part = \"", part, "\" has no flat form"));
 
 // The Base and its tabs.
 assert(base_t > 0 && tab_l > 0, "base_t and tab_l must be positive");
@@ -359,7 +370,7 @@ function plug_check(p) =
     true;
 plug_checks = [for (p = plugs) plug_check(p)];
 
-// Print bed.
+// Print bed or laser work area.
 layout_size = [2 * max(rail_half_l, cross_half_l), 2 * finger_top + 2 * base_half_w + 2 * layout_spacing];
 assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed, "A Part does not fit the bed");
 assert(layout_size.x <= bed && layout_size.y <= bed, "The Layout does not fit the bed");
@@ -383,32 +394,40 @@ module report() {
     echo(str("Rear panel height: ", panel_z, " mm; support level ", support_z, " mm"));
     echo(str("Footprint: ", 2 * rail_half_l, " x ", 2 * cross_half_l, " mm"));
     echo(str("Lightening holes: Rail ", len(rail_holes), ", Cross ", len(cross_holes)));
-    echo(str("Weight (2 Rails + Cross + Base, PETG): ", round(solid_g * fill_fraction), " g at fill ",
+    echo(str("Weight (2 Rails + Cross + Base, ", density, " g/cm³): ", round(solid_g * fill_fraction), " g at fill ",
              fill_fraction, ", ", round(solid_g), " g solid"));
     echo(str("Tipping angle: ", round(tip[0]), "° over a Rail end, ", round(tip[1]),
              "° over a Cross end, ", round(tip[2]), "° diagonally (the limit)"));
 }
 
-// ---- Parts (modelled flat) ----
+// ---- Profiles and Parts (modelled flat) ----
 
-module part_from(P, holes) {
-    linear_extrude(part_t)
-        difference() {
-            polygon(P);
-            for (h = holes) translate([h.x, h.y]) circle(h[2]);
-        }
-}
+module profile_from(P, holes)
+    difference() {
+        polygon(P);
+        for (h = holes) translate([h.x, h.y]) circle(h[2]);
+    }
 
-module rail() part_from(rail_outline, concat(rail_reliefs, rail_holes));
-module cross() part_from(cross_outline, cross_holes);
+module rail_profile() profile_from(rail_outline, concat(rail_reliefs, rail_holes));
+module cross_profile() profile_from(cross_outline, cross_holes);
 
-module base()
-    linear_extrude(base_t)
-        difference() {
-            square([2 * rail_half_l, 2 * base_half_w], center = true);
-            for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
-            for (h = base_reliefs) translate([h.x, h.y]) circle(h[2]);
-        }
+module base_profile()
+    difference() {
+        square([2 * rail_half_l, 2 * base_half_w], center = true);
+        for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
+        for (h = base_reliefs) translate([h.x, h.y]) circle(h[2]);
+    }
+
+// A Part: its Profile, extruded by t unless flat.
+module solid(t) if (flat) children(); else linear_extrude(t) children();
+
+module rail() solid(part_t) rail_profile();
+module cross() solid(part_t) cross_profile();
+module base() solid(base_t) base_profile();
+
+// A box from origin o of size s, for cutting Test Pieces from Parts; just its
+// footprint when flat.
+module box(o, s) if (flat) translate([o.x, o.y]) square([s.x, s.y]); else translate(o) cube(s);
 
 // ---- Placement in the Assembly ----
 
@@ -480,8 +499,8 @@ module collisions() intersection() {
 
 module layout() {
     color(rail_color) rail();
-    color(cross_color) translate([0, finger_top + layout_spacing, 0]) cross();
-    color(base_color) translate([0, 2 * (finger_top + layout_spacing) + base_half_w, 0]) base();
+    color(cross_color) translate([0, finger_top + layout_spacing]) cross();
+    color(base_color) translate([0, 2 * (finger_top + layout_spacing) + base_half_w]) base();
 }
 
 // ---- Test Pieces ----
@@ -490,7 +509,7 @@ module layout() {
 module span(u0, u1, v1 = 1000)
     intersection() {
         children();
-        translate([u0, -eps, -eps]) cube([u1 - u0, v1 + eps, part_t + 2 * eps]);
+        box([u0, -eps, -eps], [u1 - u0, v1 + eps, part_t + 2 * eps]);
     }
 
 // Both halves of a joint, side by side: the Rail around its slot and the
@@ -509,7 +528,7 @@ module test_handle_grip()
 module base_span(x0, x1)
     intersection() {
         base();
-        translate([x0, -base_half_w - 1, -eps]) cube([x1 - x0, 2 * base_half_w + 2, base_t + 2 * eps]);
+        box([x0, -base_half_w - 1, -eps], [x1 - x0, 2 * base_half_w + 2, base_t + 2 * eps]);
     }
 
 // The tabs and their Base slots: a Rail end around one tab and the Cross

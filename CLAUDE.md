@@ -4,7 +4,7 @@ Parametric 3D-printable Designs in OpenSCAD. Speak the vocabulary in `GLOSSARY.m
 
 ## Building
 
-`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules.
+`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make FORMAT=dxf` (or `svg`) gives each Export's Profiles, rendered with `flat=true`; `make clean` removes `build/`. `tools/exports.py` generates the rules.
 
 `make illustrations` renders each Design's two Illustrations to `docs/<design>-assembly.png` and `docs/<design>-layout.png` (committed, shown in the README): the Assembly and the Layout of its first Variant, fully rendered so Counterparts drop out, then trimmed with ImageMagick. It is not part of the default `make`.
 
@@ -17,6 +17,7 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 - A `part` Parameter selects the view: `assembly` (default, for review), `layout` (what `make` exports), each Part by name, and `test_<name>` per Test Piece. `part = "manifest"` echoes `test_pieces`, which `make` reads.
 - `test_pieces` in `[Hidden]` lists every Test Piece name; keep it in step with the `part` dropdown.
 - A Test Piece is an `intersection()` of real Part geometry with a bounding box, so it always matches the Part it tests.
+- A hidden `flat` flag makes every Part draw its Profile, so `layout`, the Parts and the Test Pieces render 2D for `make FORMAT=dxf`. Model each Part as a 2D Profile extruded by its thickness, and cut Test Pieces with a box that works in both.
 - Counterparts are `%` stand-ins, drawn only in the Assembly.
 - A `section` Parameter cuts the Assembly open to review Fit inside it.
 - Customizer sections group the Parameters; derived values sit under `/* [Hidden] */`.
@@ -27,7 +28,7 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 
 Checks are ephemeral: render to `build/check/`, look, and commit nothing from them. After changing a Design, loop over every Variant in its `<design>.json` (or the defaults, if it has none):
 
-1. `make`: renders `layout` and every `test_<name>` with `--hardwarnings`; a failed `assert` or any warning is a failure.
+1. `make` and `make FORMAT=dxf`: render `layout` and every `test_<name>` with `--hardwarnings`, solid and flat; a failed `assert` or any warning is a failure.
 2. Render the Assembly to PNG, whole and with `section`, and look at it: Parts mate, Fit gaps are present, nothing collides with a Counterpart. Render a Test Piece or the Layout the same way when its shape changed.
 
 ```sh
