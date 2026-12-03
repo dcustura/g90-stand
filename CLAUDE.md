@@ -17,6 +17,7 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 - A `part` Parameter selects the view: `assembly` (default, for review), `layout` (what `make` exports), each Part by name, and `test_<name>` per Test Piece. `part = "manifest"` echoes `test_pieces`, which `make` reads.
 - `test_pieces` in `[Hidden]` lists every Test Piece name; keep it in step with the `part` dropdown.
 - A Test Piece is an `intersection()` of real Part geometry with a bounding box, so it always matches the Part it tests.
+- Every `linear_extrude`/`rotate_extrude` takes `convexity = convexity` (a `[Hidden]` value, 20 by default), so the preview draws concave Profiles and holes without see-through patches.
 - Counterparts are `%` stand-ins, drawn only in the Assembly.
 - A `section` Parameter cuts the Assembly open to review Fit inside it.
 - Customizer sections group the Parameters; derived values sit under `/* [Hidden] */`.

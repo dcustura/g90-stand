@@ -150,6 +150,8 @@ rail_color = "SteelBlue";
 cross_color = "Orange";
 base_color = "SeaGreen";
 eps = 0.01;
+// Passed to every extrusion so the preview draws the concave, holed Profiles whole.
+convexity = 20;
 $fa = 4;
 $fs = 0.4;
 bezier_steps = 24;
@@ -392,7 +394,7 @@ module report() {
 // ---- Parts (modelled flat) ----
 
 module part_from(P, holes) {
-    linear_extrude(part_t)
+    linear_extrude(part_t, convexity = convexity)
         difference() {
             polygon(P);
             for (h = holes) translate([h.x, h.y]) circle(h[2]);
@@ -403,7 +405,7 @@ module rail() part_from(rail_outline, concat(rail_reliefs, rail_holes));
 module cross() part_from(cross_outline, cross_holes);
 
 module base()
-    linear_extrude(base_t)
+    linear_extrude(base_t, convexity = convexity)
         difference() {
             square([2 * rail_half_l, 2 * base_half_w], center = true);
             for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
