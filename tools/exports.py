@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Print make rules for every Export: each Design's Layout and Test Pieces, per Variant,
-and for each Design's Illustration.
+"""Print make rules for every Export: each Design's Layout and Test Pieces, per Variant;
+for each Design's collision check, per Variant; and for each Design's Illustration.
 
 Designs are the *.scad files in the Project root. Variants come from the
 matching <design>.json; a Design without one builds once as "default".
@@ -46,16 +46,18 @@ def test_pieces(design):
 
 
 def rule(out, deps, *cmds):
-    """Print a make rule that makes out's directory, then runs each command."""
+    """Print a make rule that makes out's directory, then runs each command: an argument
+    list, or a shell line written for make as it stands."""
     print(f"{out}: {' '.join(deps)}")
     # mkdir in the recipe, not as a prerequisite: `make clean all` deletes build/ mid-run.
     print(f"\t@mkdir -p {shlex.quote(str(Path(out).parent))}")
     for cmd in cmds:
-        print("\t" + shlex.join(cmd).replace("$", "$$"))
+        print("\t" + (cmd if isinstance(cmd, str) else shlex.join(cmd).replace("$", "$$")))
     print()
 
 
 exports = []
+checks = []
 illustrations = []
 for design in sorted(Path(".").glob("*.scad")):
     variants_file = design.with_suffix(".json")
@@ -74,6 +76,20 @@ for design in sorted(Path(".").glob("*.scad")):
             rule(out, deps, [openscad, "--hardwarnings", "-q", "-o", out, "-d", f"{out}.d",
                              *variant_args(variant_name), "-D", f'part="{part_value}"', str(design)])
 
+        # The collisions view must render empty: an empty top level is how OpenSCAD
+        # says no Part overlaps a Counterpart or Keep-out Zone. The check leaves an
+        # empty file behind as its stamp; anything rendered is an overlap.
+        out = f"{build}/{design.stem}-{variant_slug}.collisions"
+        checks.append(out)
+        render = shlex.join([openscad, "--hardwarnings", "--export-format=stl", "-o", out, "-d", f"{out}.d",
+                             *variant_args(variant_name), "-D", 'part="collisions"', str(design)])
+        failed = shlex.quote(f'{out}: Parts overlap a Counterpart or Keep-out Zone; render part="collisions" to see where')
+        rule(out, deps,
+             f"@log=$$({render.replace('$', '$$')} 2>&1); "
+             f"echo \"$$log\" | grep -qx 'Current top level object is empty.' "
+             f"|| {{ echo \"$$log\"; rm -f {shlex.quote(out)}; echo {failed.replace('$', '$$')} >&2; exit 1; }}",
+             ["touch", out])
+
     # Two Illustrations per Design, its Assembly and its Layout, of its first Variant (or
     # its defaults). Fully rendered, so the Assembly's `%` Counterparts and Keep-out Zones
     # drop out. They are committed under docs/ for the README, so only `make illustrations`
@@ -90,5 +106,6 @@ for design in sorted(Path(".").glob("*.scad")):
              ["mogrify", "-trim", "+repage", "-bordercolor", "#ffffe5", "-border", "60", out])
 
 print("EXPORTS := " + " ".join(exports))
+print("CHECKS := " + " ".join(checks))
 print()
 print("ILLUSTRATIONS := " + " ".join(illustrations))

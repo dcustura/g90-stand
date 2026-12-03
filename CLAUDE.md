@@ -4,7 +4,7 @@ Parametric 3D-printable Designs in OpenSCAD. Speak the vocabulary in `GLOSSARY.m
 
 ## Building
 
-`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules. Renders run in parallel, one per core; `make -j1` runs them one at a time.
+`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. It also runs each Variant's collision check, leaving an empty `build/<design>-<variant>.collisions` when it passes. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules. Renders run in parallel, one per core; `make -j1` runs them one at a time.
 
 `make illustrations` renders each Design's two Illustrations to `docs/<design>-assembly.png` and `docs/<design>-layout.png` (committed, shown in the README): the Assembly and the Layout of its first Variant, fully rendered so Counterparts drop out, then trimmed with ImageMagick. It is not part of the default `make`.
 
@@ -19,6 +19,7 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 - A Test Piece is an `intersection()` of real Part geometry with a bounding box, so it always matches the Part it tests.
 - Every `linear_extrude`/`rotate_extrude` takes `convexity = convexity` (a `[Hidden]` value, 20 by default), so the preview draws concave Profiles and holes without see-through patches.
 - Counterparts are `%` stand-ins, drawn only in the Assembly.
+- `part = "collisions"` intersects the Parts, in their Assembly positions, with every Counterpart and Keep-out Zone. It must render empty, and `make` fails any Variant where it doesn't.
 - A `section` Parameter cuts the Assembly open to review Fit inside it.
 - Customizer sections group the Parameters; derived values sit under `/* [Hidden] */`.
 - Design rules (Fit ranges, minimum gaps to Counterparts) are `assert`s.
@@ -28,7 +29,7 @@ Every `<design>.scad` in the Project root follows `design.scad`:
 
 Checks are ephemeral: render to `build/check/`, look, and commit nothing from them. After changing a Design, loop over every Variant in its `<design>.json` (or the defaults, if it has none):
 
-1. `make`: renders `layout` and every `test_<name>` with `--hardwarnings`; a failed `assert` or any warning is a failure.
+1. `make`: renders `layout` and every `test_<name>` with `--hardwarnings`, and checks that `collisions` renders empty; a failed `assert`, any warning or any overlap is a failure.
 2. Render the Assembly to PNG, whole and with `section`, and look at it: Parts mate, Fit gaps are present, nothing collides with a Counterpart. Render a Test Piece or the Layout the same way when its shape changed.
 
 ```sh

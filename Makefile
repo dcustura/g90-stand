@@ -7,7 +7,7 @@ RULES := $(BUILD)/exports-$(FORMAT).mk
 MAKEFLAGS += -j$(shell nproc)
 
 .PHONY: all clean
-all: exports
+all: exports checks
 
 # Skip generating rules when the only goal is clean; `make clean all` still builds.
 ifneq ($(MAKECMDGOALS),clean)
@@ -20,6 +20,10 @@ $(RULES): $(wildcard *.scad) $(wildcard *.json) tools/exports.py | $(BUILD)
 
 .PHONY: exports
 exports: $(EXPORTS)
+
+# Each Variant's collisions view must render empty.
+.PHONY: checks
+checks: $(CHECKS)
 
 # Committed for the README, so not part of the default goal.
 .PHONY: illustrations
