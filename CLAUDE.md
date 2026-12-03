@@ -4,7 +4,7 @@ Parametric 3D-printable Designs in OpenSCAD. Speak the vocabulary in `GLOSSARY.m
 
 ## Building
 
-`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules.
+`make` renders every Export into `build/` (gitignored): each Design's Layout and each Test Piece, once per Variant, as `build/<design>-<variant>[-<test-piece>].3mf`. `make FORMAT=stl` gives STL; `make clean` removes `build/`. `tools/exports.py` generates the rules. Renders run in parallel, one per core; `make -j1` runs them one at a time.
 
 `make illustrations` renders each Design's two Illustrations to `docs/<design>-assembly.png` and `docs/<design>-layout.png` (committed, shown in the README): the Assembly and the Layout of its first Variant, fully rendered so Counterparts drop out, then trimmed with ImageMagick. It is not part of the default `make`.
 

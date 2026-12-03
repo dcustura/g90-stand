@@ -3,6 +3,9 @@ FORMAT ?= 3mf
 BUILD := build
 RULES := $(BUILD)/exports-$(FORMAT).mk
 
+# One OpenSCAD per core; `make -j1` runs them one at a time.
+MAKEFLAGS += -j$(shell nproc)
+
 .PHONY: all clean
 all: exports
 
