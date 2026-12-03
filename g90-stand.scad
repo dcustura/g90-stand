@@ -155,6 +155,12 @@ convexity = 20;
 $fa = 4;
 $fs = 0.4;
 bezier_steps = 24;
+// Lightening hole search: grid centres per side of a pruning cell. Changes
+// only how fast the holes are found, never where they go.
+prune_cells = 4;
+// From a pruning cell's middle to its farthest centre
+prune_reach = hole_step * (prune_cells - 1) / sqrt(2);
+assert(prune_reach + eps < min(hole_radii) + hole_margin, "prune_cells too large for the smallest hole");
 
 // The radio sits as low as its plugs allow above the Base.
 panel_z = base_t + max(elbow_drop + elbow_d / 2 + floor_gap, dc_drop + floor_gap);
@@ -211,15 +217,18 @@ function vsum(v) = len(v) == 0 ? 0 : v * [for (x = v) 1];
 function area(P) = abs(vsum([for (i = [0 : len(P) - 1])
     let (a = P[i], b = P[(i + 1) % len(P)]) a.x * b.y - b.x * a.y])) / 2;
 
-function seg_dist(p, a, b) =
-    let (d = b - a, l2 = d * d, t = l2 == 0 ? 0 : max(0, min(1, (p - a) * d / l2)))
-    norm(p - (a + t * d));
+// A closed outline's edges as [a, b, b - a, |b - a|²], worked out once so
+// the distance below calls no function per edge.
+function edges_of(P) = [for (i = [0 : len(P) - 1])
+    let (a = P[i], b = P[(i + 1) % len(P)], d = b - a) [a, b, d, d * d]];
 
-function edge_dist(P, p) = min([for (i = [0 : len(P) - 1]) seg_dist(p, P[i], P[(i + 1) % len(P)])]);
+// Distance from p to each edge.
+function edge_dists(edges, p) = [for (s = edges)
+    let (t = s[3] == 0 ? 0 : max(0, min(1, (p - s[0]) * s[2] / s[3]))) norm(p - (s[0] + t * s[2]))];
 
-function inside(P, p) = len([for (i = [0 : len(P) - 1])
-    let (a = P[i], b = P[(i + 1) % len(P)])
-    if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) 1]) % 2 == 1;
+// Edges crossed by the ray from p toward +u.
+function crossings(edges, p) = len([for (s = edges) let (a = s[0], b = s[1])
+    if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) 1]);
 
 // ---- Lightening holes ----
 // Greedy and deterministic: for each radius, largest first, scan a fixed grid
@@ -233,15 +242,59 @@ function inside(P, p) = len([for (i = [0 : len(P) - 1])
 
 function right_half(half) = concat([[0, half[0].y]], half);
 
-// Each grid centre inside the half outline, with its free distance d to the
-// outline and the obstacles: [u, v, d]. Computed once for all radii.
+// Each grid centre inside the half outline that leaves room for the smallest
+// hole, with its free distance d to the outline and the obstacles: [u, v, d].
+// Computed once for all radii; no other centre can ever take a hole.
+//
+// Testing every centre against every edge is what made each render slow, so
+// the grid is pruned first, without changing the result. It is split into
+// cells of prune_cells x prune_cells centres, and only each cell's middle is
+// tested at first. Distance to the outline changes no faster than the point
+// moves, so if the middle lies e from the outline, every centre in the cell
+// (within prune_reach of it) lies within e ± prune_reach. That rules out
+// whole cells that are too near the outline, and spares the inside test
+// where a cell is wholly inside. The rest get the full test. If the middle
+// lies outside, any centre of the cell that is inside lies within
+// prune_reach of the outline, too near for a hole (asserted with
+// prune_reach), so the cell is ruled out without measuring e.
+//
+// The nearest edge to any centre in the cell lies within e + 2 * prune_reach
+// of its middle, so each centre is measured against those edges only.
 function hole_grid(H, obstacles) =
-    let (us = [for (p = H) p.x], vs = [for (p = H) p.y])
-    [for (u = [hole_step : hole_step : max(us)])
-        for (v = [min(vs) + hole_step : hole_step : max(vs)])
-            let (p = [u, v])
-            if (inside(H, p))
-                [u, v, min(concat([edge_dist(H, p)], [for (o = obstacles) norm(p - [o.x, o.y]) - o[2]]))]];
+    let (us = [for (p = H) p.x], vs = [for (p = H) p.y], v0 = min(vs),
+         fu = [for (u = [hole_step : hole_step : max(us)]) u],
+         fv = [for (v = [v0 + hole_step : hole_step : max(vs)]) v],
+         need = min(hole_radii) + hole_margin,
+         mid = hole_step * (1 + (prune_cells - 1) / 2),
+         edges = edges_of(H),
+         cell_v = hole_step * prune_cells,
+         // Per row of cells, the edges that span part of its heights: the
+         // only ones the inside test can count for a centre in that row.
+         rows = [for (b = [0 : ceil(len(fv) / prune_cells) - 1])
+             let (lo = v0 + cell_v * b + hole_step - eps, hi = lo + cell_v + 2 * eps)
+             [for (s = edges) if (max(s[0].y, s[1].y) >= lo && min(s[0].y, s[1].y) <= hi) s]],
+         // Per cell: [state, near edges]. State 0: no centre can take a
+         // hole; 1: all inside; 2: test each.
+         cells = [for (a = [0 : ceil(len(fu) / prune_cells) - 1])
+             [for (b = [0 : len(rows) - 1])
+                 let (c = [hole_step * prune_cells * a + mid, v0 + cell_v * b + mid])
+                 crossings(rows[b], c) % 2 == 0 ? [0]
+                 : let (ds = edge_dists(edges, c),
+                        e = min(ds),
+                        near = [for (i = [0 : len(edges) - 1]) if (ds[i] <= e + 2 * prune_reach + eps) edges[i]])
+                   e + prune_reach + eps < need ? [0]
+                   : [e > prune_reach + eps ? 1 : 2, near]]])
+    // The centres in the same order as the full grid: u, then v.
+    [for (i = [0 : len(fu) - 1])
+        let (col = cells[floor(i / prune_cells)])
+        for (b = [0 : len(rows) - 1])
+            if (col[b][0] > 0)
+                for (j = [prune_cells * b : min(len(fv), prune_cells * (b + 1)) - 1])
+                    let (p = [fu[i], fv[j]])
+                    if (col[b][0] == 1 || crossings(rows[b], p) % 2 == 1)
+                        let (d = min(concat(edge_dists(col[b][1], p),
+                                            [for (o = obstacles) norm(p - [o.x, o.y]) - o[2]])))
+                        if (d >= need) [p.x, p.y, d]];
 
 function hole_candidates(grid, r) =
     [for (g = grid) if (g.x >= r + hole_margin / 2 && g[2] >= r + hole_margin) [g.x, g.y]];
