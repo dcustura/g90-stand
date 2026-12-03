@@ -1,7 +1,7 @@
 // Flat-pack stand for a Xiegu G90: holds the radio upright on the ends of its
 // rear handles, control panel up, for portable operation.
 //
-// Three Parts, joined by halving (egg-crate) joints and tabs in slots:
+// Three Parts, joined by halving (egg-crate) joints, Snaps and a tab in a slot:
 //   Rail  (print 2): part_t thick, lies in the XZ plane at y = ±rail_y, under
 //                    the long edges of the rear panel; its towers carry the
 //                    handle ends.
@@ -10,7 +10,14 @@
 //   Base  (print 1): base_t thick, lies flat on the table under the channel;
 //                    the Rails stand on it and the Cross straddles it.
 // Assembly order: lay the Base down, stand the Cross in its centre slot, then
-// drop both Rails onto the Cross and into the Base.
+// press both Rails down onto the Cross until their tabs click into the Base.
+//
+// Each Rail tab is a Snap: two prongs, freed by slots, with a barb on each
+// outer end. The prongs flex in the Rail's plane (the plane it prints in) and
+// the barbs catch under a ledge inside the Base slot, whose bottom layers are
+// longer than its top. The barbs' retaining faces are angled, so a firm pull
+// takes the Base off again. The Cross keeps a plain tab: once the Rails are
+// snapped down, it is trapped between them and the Base.
 //
 // The SO-239 elbow and the Powerpole DC plug hang into the channel between
 // the Rails and run outward along it, under the handles; the radio sits as
@@ -28,7 +35,7 @@
 
 /* [Selection] */
 // What to render: the Assembly for review, the Layout for export, one Part, a Test Piece, or the collision check (must render empty).
-part = "assembly"; // [assembly, layout, rail, cross, base, test_joint, test_handle_grip, test_base_slot, collisions]
+part = "assembly"; // [assembly, layout, rail, cross, base, test_joint, test_handle_grip, test_base_snap, collisions]
 // Cut the Assembly through the cable channel (keeps y >= 0)
 section = false;
 
@@ -110,6 +117,22 @@ tab_l = 20;
 // Radius of the relief holes in the corners of the Base slots (0 for none)
 slot_relief = 1;
 
+/* [Snap] */
+// How far each barb overlaps the ledge in the Base slot: the interference the prongs flex past
+snap_bite = 0.6;
+// Thickness of the ledge at the top of the Base slot that the barbs catch under
+snap_ledge = 1.5;
+// Angle of the barbs' retaining faces from the horizontal: 0 holds until something breaks, larger pulls apart more easily
+snap_hold_angle = 45;
+// Width of each prong (along the Rail)
+snap_prong_w = 4;
+// Height of the slots that free the prongs, from the bottom of the tab
+snap_prong_l = 14;
+// Width of the slots outside the prongs
+snap_slot_w = 1.2;
+// Highest bending strain the prongs may reach as the barbs pass the ledge; about 0.03 for PETG
+snap_max_strain = 0.03;
+
 /* [Joints and Fit] */
 part_t = 5;
 // Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
@@ -140,11 +163,11 @@ layout_spacing = 5;
 test_joint_len = 40;
 // Where the handle grip Test Piece starts along the Rail (x)
 test_grip_from = 50;
-// Height of the Rail and Cross pieces in the Base slot Test Piece
-test_base_h = 15;
+// Height of the Rail and Cross pieces in the Base Snap Test Piece, above the top of the Snap slots
+test_base_h = 5;
 
 /* [Hidden] */
-test_pieces = ["joint", "handle_grip", "base_slot"];
+test_pieces = ["joint", "handle_grip", "base_snap"];
 // Each Part's colour, the same in the Assembly and the Layout.
 rail_color = "SteelBlue";
 cross_color = "Orange";
@@ -194,6 +217,17 @@ cross_notch = base_half_w + joint_fit;
 rail_tab_x = (tower_x + rail_finger_in) / 2;
 // The Base slots take a tab of tab_l, with joint_fit.
 base_slot_l = tab_l + joint_fit;
+// The Snap, relative to the end of a Rail tab (u outward, v up from the
+// table). The barb's retaining face runs through the corner of the ledge,
+// which lies joint_fit / 2 past the tab end at the recess top snap_recess_h.
+snap_recess_h = base_t - snap_ledge;
+snap_tip = [joint_fit / 2 + snap_bite, snap_recess_h - snap_bite * tan(snap_hold_angle)];
+snap_face_top = snap_recess_h + joint_fit / 2 * tan(snap_hold_angle);
+// The recess under the ledge clears the barb tips by joint_fit / 2.
+snap_recess_l = base_slot_l + 2 * (snap_bite + joint_fit / 2);
+snap_split = tab_l - 2 * snap_prong_w;
+// Bending strain at the prong root as the barb passes the ledge
+snap_strain = 1.5 * snap_bite * snap_prong_w / (snap_prong_l - snap_tip.y) ^ 2;
 
 // ---- Geometry helpers ----
 
@@ -315,12 +349,20 @@ function with_mirrors(holes) = concat(holes, [for (h = holes) [-h.x, h.y, h[2]]]
 
 // ---- Outlines (u along the Part, v = height above the table) ----
 
-// The Rail stands on the Base, with a tab down into it under each tower.
+// The Rail stands on the Base, with a Snap tab down into it under each
+// tower: two barbed prongs, a slot outside each and one between them.
+function snap_tab(u_in, u_out) =
+    let (ti = u_in + snap_prong_w, to = u_out - snap_prong_w)
+    [[u_in - snap_slot_w, base_t], [u_in - snap_slot_w, snap_prong_l], [u_in, snap_prong_l],
+     [u_in, snap_face_top], [u_in - snap_tip.x, snap_tip.y], [u_in, 0], [ti, 0],
+     [ti, snap_prong_l], [to, snap_prong_l], [to, 0],
+     [u_out, 0], [u_out + snap_tip.x, snap_tip.y], [u_out, snap_face_top],
+     [u_out, snap_prong_l], [u_out + snap_slot_w, snap_prong_l], [u_out + snap_slot_w, base_t]];
+
 rail_half = concat(
-    [[slot_w / 2, joint_z], [slot_w / 2, base_t + slot_chamfer], [slot_w / 2 + slot_chamfer, base_t],
-     [rail_tab_x - tab_l / 2, base_t], [rail_tab_x - tab_l / 2, 0],
-     [rail_tab_x + tab_l / 2, 0], [rail_tab_x + tab_l / 2, base_t],
-     [rail_half_l, base_t], [rail_half_l, gusset_end_h]],
+    [[slot_w / 2, joint_z], [slot_w / 2, base_t + slot_chamfer], [slot_w / 2 + slot_chamfer, base_t]],
+    snap_tab(rail_tab_x - tab_l / 2, rail_tab_x + tab_l / 2),
+    [[rail_half_l, base_t], [rail_half_l, gusset_end_h]],
     gusset(rail_finger_out, rail_half_l),
     [[rail_finger_out, finger_top],
      [rail_finger_in + finger_lead, finger_top], [rail_finger_in, finger_top - finger_lead],
@@ -375,10 +417,24 @@ assert(base_t > 0 && tab_l > 0, "base_t and tab_l must be positive");
 assert(gusset_end_h > base_t, "The gussets end below the top of the Base");
 assert(base_rim >= hole_margin, "base_rim leaves less than hole_margin outside the Rail slots");
 assert(slot_relief >= 0 && 2 * slot_relief <= slot_w, "slot_relief must be between 0 and half the slot width");
-assert(rail_tab_x - tab_l / 2 >= slot_w / 2 + slot_chamfer + hole_margin,
+assert(rail_tab_x - tab_l / 2 - snap_slot_w >= slot_w / 2 + slot_chamfer + hole_margin,
        "Rail tab runs into the Rail's halving slot");
-assert(rail_tab_x + base_slot_l / 2 + relief_bite + hole_margin <= rail_half_l,
+assert(rail_tab_x + snap_recess_l / 2 + hole_margin <= rail_half_l,
        "Rail tab slot leaves less than hole_margin to the end of the Base");
+
+// The Snaps.
+assert(snap_bite > 0 && snap_slot_w > 0 && snap_hold_angle >= 0 && snap_hold_angle < 90,
+       "snap_bite and snap_slot_w must be positive, snap_hold_angle in [0, 90)");
+assert(snap_ledge > 0 && snap_recess_h > 0, "snap_ledge must leave room for a recess under it within base_t");
+assert(snap_face_top < base_t, "The barbs' retaining faces reach the top of the Base: snap_ledge too thin");
+// A lead-in steeper than 45° from the push direction jams instead of flexing the prongs.
+assert(snap_tip.y >= snap_tip.x,
+       "The barb's lead-in is steeper than 45°: thicken the Base, or lower snap_bite or snap_hold_angle");
+assert(snap_split >= 2 * snap_bite + snap_slot_w, "The prongs are too wide to close past the ledge");
+assert(snap_strain <= snap_max_strain,
+       str("The prongs strain ", snap_strain, " passing the ledge: lengthen snap_prong_l or narrow snap_prong_w"));
+assert(snap_prong_l > base_t && snap_prong_l + hole_margin <= support_z,
+       "snap_prong_l must clear the Base and leave hole_margin below the tower top");
 assert(tab_l / 2 <= rail_y - part_t / 2, "Cross tab reaches past the Rails' inner faces");
 assert(cross_notch + hole_margin <= cross_half_l, "The Cross is too short to step past the Base");
 
@@ -444,6 +500,7 @@ module report() {
     echo(str("Lightening holes: Rail ", len(rail_holes), ", Cross ", len(cross_holes)));
     echo(str("Weight (2 Rails + Cross + Base, PETG): ", round(solid_g * fill_fraction), " g at fill ",
              fill_fraction, ", ", round(solid_g), " g solid"));
+    echo(str("Snap: prong strain ", snap_strain, " passing the ledge (limit ", snap_max_strain, ")"));
     echo(str("Tipping angle: ", round(tip[0]), "° over a Rail end, ", round(tip[1]),
              "° over a Cross end, ", round(tip[2]), "° diagonally (the limit)"));
 }
@@ -462,10 +519,16 @@ module part_from(t, holes)
 module rail() part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
 module cross() part_from(part_t, cross_holes) polygon(cross_outline);
 
+// The Rail slots (the first four) are longer under the ledge, for the barbs.
 module base()
-    part_from(base_t, base_reliefs) {
-        square([2 * rail_half_l, 2 * base_half_w], center = true);
-        for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
+    difference() {
+        part_from(base_t, base_reliefs) {
+            square([2 * rail_half_l, 2 * base_half_w], center = true);
+            for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
+        }
+        for (s = [for (i = [0 : 3]) base_slots[i]])
+            translate([s.x, s.y, snap_recess_h / 2 - eps])
+                cube([snap_recess_l, s[3], snap_recess_h + 2 * eps], center = true);
     }
 
 // ---- Placement in the Assembly ----
@@ -561,12 +624,12 @@ module test_joint() {
 module test_handle_grip()
     translate([-test_grip_from, 0, 0]) span(test_grip_from, rail_half_l) rail();
 
-// The tabs and their Base slots: a Rail end around one tab and the Cross
+// The Snap and the Cross tab in their Base slots: a Rail end around one tab and the Cross
 // centre around its tab and one side of its notch (top row), and the Base
 // around both slots of one Rail end and around the Cross slot (bottom row).
-module test_base_slot() {
+module test_base_snap() {
     l = test_joint_len;
-    v1 = base_t + test_base_h;
+    v1 = snap_prong_l + test_base_h;
     rail_u = [rail_tab_x - l / 2, rail_tab_x + l / 2];
     cross_dx = l + layout_spacing + l / 2;
     translate([-rail_u[0], 0, 0]) span(rail_u[0], rail_u[1], v1) rail();
@@ -587,6 +650,6 @@ else if (part == "cross") cross();
 else if (part == "base") base();
 else if (part == "test_joint") test_joint();
 else if (part == "test_handle_grip") test_handle_grip();
-else if (part == "test_base_slot") test_base_slot();
+else if (part == "test_base_snap") test_base_snap();
 else if (part == "collisions") collisions();
 else assert(false, str("Unknown part: ", part));
