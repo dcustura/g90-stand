@@ -106,6 +106,10 @@ finger_lead_in = 5;
 gusset_end_h = 10;
 // Gusset Bézier control point, outward from the finger's outer face
 gusset_ctrl_dx = 8;
+// Radius of the rounding at the outer finger tops, the tops of the Part ends and the Rail's web steps
+corner_round = 3;
+// Radius of the rounding at the bottom of each Part's ends
+end_round = 1.5;
 
 /* [Rail] */
 rail_half_l = 105;
@@ -254,12 +258,34 @@ function gusset(finger_out, u_end) =
         bezier([finger_out, finger_top], [finger_out + gusset_ctrl_dx, support_z],
                [u_end, gusset_end_h], i / bezier_steps)];
 
-// A rounded Lead-in at the outside corner p: a quarter circle of radius r
-// from p + r * a to p + r * b, where a and b are the unit directions of the
-// two edges away from the corner.
-function lead_in(p, a, b, r) =
-    let (c = p + r * (a + b), n = max(2, ceil(min(90 / $fa, r * PI / 2 / $fs))))
-    [for (i = [0 : n]) let (t = 90 * i / n) c - r * (cos(t) * b + sin(t) * a)];
+// How far from an outside corner a rounding of radius r starts along each
+// edge, where a and b are the directions of the two edges away from it.
+function round_cut(a, b, r) = r / tan(acos(a * b / (norm(a) * norm(b))) / 2);
+
+// An outside corner p rounded off by an arc of radius r, tangent to both
+// edges: from round_cut along a to round_cut along b. Any corner angle; at
+// 90° the arc is a quarter circle, as at each Lead-in.
+function round_corner(p, a, b, r) =
+    let (ua = a / norm(a), ub = b / norm(b), d = round_cut(a, b, r),
+         phi = 180 - acos(ua * ub),
+         c = p + (ua + ub) / norm(ua + ub) * norm([d, r]),
+         v1 = (p + d * ua - c) / r, v2 = (p + d * ub - c) / r,
+         n = max(2, ceil(min(phi / $fa, r * PI * phi / 180 / $fs))))
+    [for (i = [0 : n]) let (t = i / n) c + r * (sin((1 - t) * phi) * v1 + sin(t * phi) * v2) / sin(phi)];
+
+// A Part's end, from the foot of the end (v_foot) up the end, along the
+// gusset to the top outer corner of the finger, with all three corners
+// rounded. The gusset meets the rounded corners along its tangents there;
+// the gusset points those roundings cut off are dropped.
+function rounded_end(finger_out, u_end, v_foot) =
+    let (foot = [u_end, v_foot], top = [u_end, gusset_end_h], tip = [finger_out, finger_top],
+         ctrl = [finger_out + gusset_ctrl_dx, support_z],
+         top_cut = round_cut([0, -1], ctrl - top, corner_round),
+         tip_cut = round_cut(ctrl - tip, [-1, 0], corner_round))
+    concat(round_corner(foot, [-1, 0], [0, 1], end_round),
+           round_corner(top, [0, -1], ctrl - top, corner_round),
+           [for (q = gusset(finger_out, u_end)) if (norm(q - top) > top_cut && norm(q - tip) > tip_cut) q],
+           round_corner(tip, ctrl - tip, [-1, 0], corner_round));
 
 // A symmetric outline from its right half, which starts off the centre line
 // and ends on it.
@@ -381,13 +407,13 @@ function snap_tab(u_in, u_out) =
      [u_out, snap_prong_l], [u_out + snap_slot_w, snap_prong_l], [u_out + snap_slot_w, base_t]];
 
 rail_half = concat(
-    [[slot_w / 2, joint_z]], lead_in([slot_w / 2, base_t], [0, 1], [1, 0], slot_lead_in),
+    [[slot_w / 2, joint_z]], round_corner([slot_w / 2, base_t], [0, 1], [1, 0], slot_lead_in),
     snap_tab(rail_tab_x - tab_l / 2, rail_tab_x + tab_l / 2),
-    [[rail_half_l, base_t], [rail_half_l, gusset_end_h]],
-    gusset(rail_finger_out, rail_half_l),
-    [[rail_finger_out, finger_top]],
-    lead_in([rail_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
-    [[rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
+    rounded_end(rail_finger_out, rail_half_l, base_t),
+    round_corner([rail_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
+    [[rail_finger_in, support_z], [tower_x, support_z]],
+    round_corner([tower_x, wing_z], [0, -1], [-1, 0], corner_round),
+    [[0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
 // The finger root, and the Corner Reliefs at the closed end of the halving
@@ -398,15 +424,13 @@ rail_reliefs = with_mirrors(concat([[rail_finger_in, support_z, finger_relief]],
 // The Cross straddles the Base, with one tab down into it at the centre; its
 // ends stand on the table.
 cross_half = concat(
-    [[tab_l / 2, 0], [tab_l / 2, base_t], [cross_notch, base_t], [cross_notch, 0],
-     [cross_half_l, 0], [cross_half_l, gusset_end_h]],
-    gusset(cross_finger_out, cross_half_l),
-    [[cross_finger_out, finger_top]],
-    lead_in([cross_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
+    [[tab_l / 2, 0], [tab_l / 2, base_t], [cross_notch, base_t], [cross_notch, 0]],
+    rounded_end(cross_finger_out, cross_half_l, 0),
+    round_corner([cross_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
     [[cross_finger_in, wing_z]],
-    lead_in([cross_slot_out, wing_z], [1, 0], [0, -1], slot_lead_in),
+    round_corner([cross_slot_out, wing_z], [1, 0], [0, -1], slot_lead_in),
     [[cross_slot_out, joint_z], [cross_slot_in, joint_z]],
-    lead_in([cross_slot_in, wing_z], [0, -1], [-1, 0], slot_lead_in),
+    round_corner([cross_slot_in, wing_z], [0, -1], [-1, 0], slot_lead_in),
     [[cross_slot_in - post_w, wing_z],
      [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
 cross_outline = mirrored(cross_half);
@@ -439,6 +463,13 @@ assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
 assert(cross_finger_in > cross_slot_out + slot_lead_in, "Cross finger runs into the Rail slot");
 assert(slot_lead_in > 0 && finger_lead_in > 0 && finger_lead_in < min(finger_w, finger_h),
        "Lead-ins must be positive, and the finger Lead-in smaller than the finger");
+assert(corner_round > 0 && end_round > 0, "corner_round and end_round must be positive");
+assert(corner_round <= wing_z - support_z, "corner_round is taller than the Rail's web step");
+for (e = [[rail_finger_out, rail_half_l, base_t], [cross_finger_out, cross_half_l, 0]])
+    let (ctrl = [e[0] + gusset_ctrl_dx, support_z])
+    assert(end_round + round_cut([0, -1], ctrl - [e[1], gusset_end_h], corner_round) <= gusset_end_h - e[2]
+           && finger_lead_in + round_cut(ctrl - [e[0], finger_top], [-1, 0], corner_round) <= finger_w,
+           "The roundings at a Part's end or finger top overlap: lower corner_round or end_round");
 assert(cross_slot_in - post_w > 0, "Locating posts cross the centre line");
 assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + gusset_ctrl_dx < cross_half_l,
        "Gusset control point lies past the Part's end");
@@ -526,11 +557,12 @@ solid_g = ((2 * part_area(rail_outline, rail_holes) + part_area(cross_outline, c
            + base_area * base_t) / 1000 * density;
 
 // Distance from the centre to the nearest edge of the support polygon: the
-// hull of the Base corners and the Cross ends.
+// hull of the Base corners and the Cross ends, which touch the table short of
+// their rounded bottom corners.
 function line_dist(a, b) = abs(a.x * (b.y - a.y) - a.y * (b.x - a.x)) / norm(b - a);
 foot_rail = [rail_half_l, base_half_w];
-foot_cross = [part_t / 2, cross_half_l];
-tip = [atan(rail_half_l / cg_z), atan(cross_half_l / cg_z),
+foot_cross = [part_t / 2, cross_half_l - end_round];
+tip = [atan(rail_half_l / cg_z), atan(foot_cross.y / cg_z),
        atan(line_dist(foot_rail, foot_cross) / cg_z)];
 
 module report() {
