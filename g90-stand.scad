@@ -10,6 +10,9 @@
 //   Base  (print 1): base_t thick, lies flat on the table under the channel;
 //                    the Rails stand on it and the Cross straddles it.
 //                    A Label sunk into its top face shows which side is up.
+// Every Part carries a Label naming the radio, so it can't be mixed up with
+// a stand for another radio: on the Base beside TOP, and up one finger of the
+// Rail and of the Cross.
 // Assembly order: lay the Base down, stand the Cross in its centre slot, then
 // press both Rails down onto the Cross until their tabs click into the Base.
 //
@@ -138,7 +141,9 @@ slot_relief = 1;
 /* [Label] */
 // Text sunk into the top face of the Base, so it goes down the right way up
 label_text = "TOP";
-// Letter height
+// The radio this stand is for, sunk into every Part
+design_label = "G90";
+// Letter height on the Base
 label_size = 10;
 // How deep the letters are sunk
 label_depth = 0.6;
@@ -202,6 +207,10 @@ eps = 0.01;
 // Passed to every extrusion so the preview draws the concave, holed Profiles whole.
 convexity = 20;
 label_font = "Liberation Sans:style=Bold";
+// Space between a finger Label and the sides of its finger
+finger_label_inset = 2.5;
+// Least material between a Label and any edge or hole
+label_clear = 1.5;
 $fa = 4;
 $fs = 0.4;
 bezier_steps = 24;
@@ -260,8 +269,17 @@ snap_strain = 1.5 * snap_bite * snap_prong_w / (snap_prong_l - snap_tip.y) ^ 2;
 // tabs. Its box is an estimate (bold capitals run about 0.92 label_size
 // wide), since OpenSCAD cannot measure text without an experimental feature.
 label_x = (slot_w / 2 + rail_tab_x - snap_recess_l / 2) / 2;
-label_w = 0.95 * label_size * len(label_text);
+// Box of a Label's text at letter height s, as [length, height].
+function label_box(text, s) = [0.95 * s * len(text), s];
+// The Base carries label_text at +label_x and design_label at -label_x.
+label_w = max(label_box(label_text, label_size).x, label_box(design_label, label_size).x);
 label_h = label_size;
+// The finger Labels run upward, centred across the finger, halfway between
+// the finger root and its Lead-in: [u, v] of the centre on the flat Part.
+finger_label_size = finger_w - 2 * finger_label_inset;
+finger_label_box = label_box(design_label, finger_label_size);
+rail_label_at = [(rail_finger_in + rail_finger_out) / 2, (support_z + finger_top - finger_lead_in) / 2];
+cross_label_at = [(cross_finger_in + cross_finger_out) / 2, (wing_z + finger_top - finger_lead_in) / 2];
 
 // ---- Geometry helpers ----
 
@@ -517,9 +535,24 @@ assert(snap_prong_l > base_t && snap_prong_l + hole_margin <= support_z,
        "snap_prong_l must clear the Base and leave hole_margin below the tower top");
 // The Label.
 assert(label_depth > 0 && label_depth <= base_t / 2, "label_depth must be positive and at most half of base_t");
-assert(label_x - label_w / 2 >= slot_w / 2 + slot_relief + 1, "The Label runs into the Cross slot: shorten label_text or shrink label_size");
-assert(label_h / 2 + 1 <= rail_y - part_t / 2, "The Label reaches under a Rail: lower label_size");
-assert(label_x + label_w / 2 + 1 <= rail_half_l, "The Label runs off the end of the Base");
+assert(label_x - label_w / 2 >= slot_w / 2 + slot_relief + label_clear, "A Base Label runs into the Cross slot: shorten its text or lower label_size");
+assert(label_h / 2 + label_clear <= rail_y - part_t / 2, "A Base Label reaches under a Rail: lower label_size");
+assert(label_x + label_w / 2 + label_clear <= rail_half_l, "A Base Label runs off the end of the Base");
+// The finger Labels: [name, centre, lowest v of the finger's inner face, holes].
+function rect_dist(c, half, p) = norm([max(abs(p.x - c.x) - half.x, 0), max(abs(p.y - c.y) - half.y, 0)]);
+function finger_label_check(f) =
+    let (c = f[1], half = [finger_label_box.y, finger_label_box.x] / 2)
+    assert(finger_label_inset >= label_clear, "finger_label_inset leaves less than label_clear beside a finger Label")
+    assert(c.y + half.y + label_clear <= finger_top - finger_lead_in,
+           str("The ", f[0], " finger Label runs into the finger's Lead-in: shorten design_label"))
+    assert(c.y - half.y - label_clear >= f[2],
+           str("The ", f[0], " finger Label runs below the finger: shorten design_label"))
+    assert(len([for (h = f[3]) if (rect_dist(c, half, h) - h[2] < label_clear) 1]) == 0,
+           str("The ", f[0], " finger Label runs into a hole or Corner Relief"))
+    true;
+finger_label_checks = [for (f = [["Rail", rail_label_at, support_z + finger_relief, concat(rail_reliefs, rail_holes)],
+                                 ["Cross", cross_label_at, wing_z, concat(cross_reliefs, cross_holes)]])
+    finger_label_check(f)];
 
 assert(tab_l / 2 <= rail_y - part_t / 2, "Cross tab reaches past the Rails' inner faces");
 assert(cross_notch + hole_margin <= cross_half_l, "The Cross is too short to step past the Base");
@@ -609,11 +642,26 @@ module part_from(t, holes)
             for (h = holes) translate([h.x, h.y]) circle(h[2]);
         }
 
-module rail() part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
-module cross() part_from(part_t, concat(cross_reliefs, cross_holes)) polygon(cross_outline);
+// A Label of text at letter height s, centred at [u, v] and turned by angle,
+// sunk into the top face of a Part t thick.
+module label(text, s, at, t, angle = 0)
+    translate([at.x, at.y, t - label_depth]) rotate(angle)
+        linear_extrude(label_depth + eps, convexity = convexity)
+            text(text, size = s, font = label_font, halign = "center", valign = "center");
+
+module rail()
+    difference() {
+        part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
+        label(design_label, finger_label_size, rail_label_at, part_t, 90);
+    }
+module cross()
+    difference() {
+        part_from(part_t, concat(cross_reliefs, cross_holes)) polygon(cross_outline);
+        label(design_label, finger_label_size, cross_label_at, part_t, 90);
+    }
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
-// The Label is sunk into the top face.
+// The Labels are sunk into the top face.
 module base()
     difference() {
         part_from(base_t, base_reliefs) {
@@ -623,9 +671,8 @@ module base()
         for (s = [for (i = [0 : 3]) base_slots[i]])
             translate([s.x, s.y, snap_recess_h / 2 - eps])
                 cube([snap_recess_l, s[3], snap_recess_h + 2 * eps], center = true);
-        translate([label_x, 0, base_t - label_depth])
-            linear_extrude(label_depth + eps, convexity = convexity)
-                text(label_text, size = label_size, font = label_font, halign = "center", valign = "center");
+        label(label_text, label_size, [label_x, 0], base_t);
+        label(design_label, label_size, [-label_x, 0], base_t);
     }
 
 // ---- Placement in the Assembly ----
