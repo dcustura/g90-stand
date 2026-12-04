@@ -72,6 +72,10 @@ _Avoid_: Chamfer, bevel, entry
 A joint where one Part flexes past a catch on another and springs back, holding the two together until deliberately released. Its interference is set separately from Fit.
 _Avoid_: Click, clip, latch, snap-fit
 
+**Label**:
+Text sunk into one face of a Part to show how it goes into the Assembly, such as which side is up.
+_Avoid_: Marking, engraving, inscription, text
+
 ### Output
 
 **Export**:

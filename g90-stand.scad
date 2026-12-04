@@ -9,6 +9,7 @@
 //                    both Rails.
 //   Base  (print 1): base_t thick, lies flat on the table under the channel;
 //                    the Rails stand on it and the Cross straddles it.
+//                    A Label sunk into its top face shows which side is up.
 // Assembly order: lay the Base down, stand the Cross in its centre slot, then
 // press both Rails down onto the Cross until their tabs click into the Base.
 //
@@ -134,6 +135,14 @@ tab_l = 20;
 // Radius of the Corner Reliefs in the inside corners of the Base slots and the halving slots (0 for none)
 slot_relief = 1;
 
+/* [Label] */
+// Text sunk into the top face of the Base, so it goes down the right way up
+label_text = "TOP";
+// Letter height
+label_size = 10;
+// How deep the letters are sunk
+label_depth = 0.6;
+
 /* [Snap] */
 // How far each barb overlaps the ledge in the Base slot: the interference the prongs flex past
 snap_bite = 0.6;
@@ -192,6 +201,7 @@ base_color = "SeaGreen";
 eps = 0.01;
 // Passed to every extrusion so the preview draws the concave, holed Profiles whole.
 convexity = 20;
+label_font = "Liberation Sans:style=Bold";
 $fa = 4;
 $fs = 0.4;
 bezier_steps = 24;
@@ -246,6 +256,12 @@ snap_recess_l = base_slot_l + 2 * (snap_bite + joint_fit / 2);
 snap_split = tab_l - 2 * snap_prong_w;
 // Bending strain at the prong root as the barb passes the ledge
 snap_strain = 1.5 * snap_bite * snap_prong_w / (snap_prong_l - snap_tip.y) ^ 2;
+// The Label: in the channel, halfway between the Cross slot and the Rail
+// tabs. Its box is an estimate (bold capitals run about 0.92 label_size
+// wide), since OpenSCAD cannot measure text without an experimental feature.
+label_x = (slot_w / 2 + rail_tab_x - snap_recess_l / 2) / 2;
+label_w = 0.95 * label_size * len(label_text);
+label_h = label_size;
 
 // ---- Geometry helpers ----
 
@@ -499,6 +515,12 @@ assert(snap_strain <= snap_max_strain,
        str("The prongs strain ", snap_strain, " passing the ledge: lengthen snap_prong_l or narrow snap_prong_w"));
 assert(snap_prong_l > base_t && snap_prong_l + hole_margin <= support_z,
        "snap_prong_l must clear the Base and leave hole_margin below the tower top");
+// The Label.
+assert(label_depth > 0 && label_depth <= base_t / 2, "label_depth must be positive and at most half of base_t");
+assert(label_x - label_w / 2 >= slot_w / 2 + slot_relief + 1, "The Label runs into the Cross slot: shorten label_text or shrink label_size");
+assert(label_h / 2 + 1 <= rail_y - part_t / 2, "The Label reaches under a Rail: lower label_size");
+assert(label_x + label_w / 2 + 1 <= rail_half_l, "The Label runs off the end of the Base");
+
 assert(tab_l / 2 <= rail_y - part_t / 2, "Cross tab reaches past the Rails' inner faces");
 assert(cross_notch + hole_margin <= cross_half_l, "The Cross is too short to step past the Base");
 
@@ -591,6 +613,7 @@ module rail() part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_o
 module cross() part_from(part_t, concat(cross_reliefs, cross_holes)) polygon(cross_outline);
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
+// The Label is sunk into the top face.
 module base()
     difference() {
         part_from(base_t, base_reliefs) {
@@ -600,6 +623,9 @@ module base()
         for (s = [for (i = [0 : 3]) base_slots[i]])
             translate([s.x, s.y, snap_recess_h / 2 - eps])
                 cube([snap_recess_l, s[3], snap_recess_h + 2 * eps], center = true);
+        translate([label_x, 0, base_t - label_depth])
+            linear_extrude(label_depth + eps, convexity = convexity)
+                text(label_text, size = label_size, font = label_font, halign = "center", valign = "center");
     }
 
 // ---- Placement in the Assembly ----
