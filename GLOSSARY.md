@@ -64,6 +64,10 @@ _Avoid_: Tolerance, clearance, play
 A small round hole through the inside corner of a slot, so the square corner of the Part that slides in can reach the end of the slot. Needed because printed inside corners come out rounded.
 _Avoid_: Dog-bone, relief hole, notch
 
+**Lead-in**:
+The rounded entrance of a slot or a finger that guides the mating Part or Counterpart into place.
+_Avoid_: Chamfer, bevel, entry
+
 **Snap**:
 A joint where one Part flexes past a catch on another and springs back, holding the two together until deliberately released. Its interference is set separately from Fit.
 _Avoid_: Click, clip, latch, snap-fit

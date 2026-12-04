@@ -100,8 +100,8 @@ joint_z = 20;
 finger_h = 45;
 // Finger width
 finger_w = 12;
-// Lead-in chamfer at the top of each finger
-finger_lead = 3;
+// Radius of the rounded Lead-in at the top of each finger
+finger_lead_in = 5;
 // Height where the gussets finish at each Part's end
 gusset_end_h = 10;
 // Gusset Bézier control point, outward from the finger's outer face
@@ -152,8 +152,8 @@ part_t = 5;
 joint_fit = 0.35;
 // Gap per side between the fingers and the body or handles
 finger_fit = 0.75;
-// Chamfer on the slot mouths; generous, as printed outside corners bulge
-slot_chamfer = 1.5;
+// Radius of the rounded Lead-ins at the halving slot mouths; generous, as printed outside corners bulge
+slot_lead_in = 2;
 
 /* [Lightening holes] */
 // Radii to try, largest first
@@ -253,6 +253,13 @@ function gusset(finger_out, u_end) =
     [for (i = [bezier_steps - 1 : -1 : 1])
         bezier([finger_out, finger_top], [finger_out + gusset_ctrl_dx, support_z],
                [u_end, gusset_end_h], i / bezier_steps)];
+
+// A rounded Lead-in at the outside corner p: a quarter circle of radius r
+// from p + r * a to p + r * b, where a and b are the unit directions of the
+// two edges away from the corner.
+function lead_in(p, a, b, r) =
+    let (c = p + r * (a + b), n = max(2, ceil(min(90 / $fa, r * PI / 2 / $fs))))
+    [for (i = [0 : n]) let (t = 90 * i / n) c - r * (cos(t) * b + sin(t) * a)];
 
 // A symmetric outline from its right half, which starts off the centre line
 // and ends on it.
@@ -374,13 +381,13 @@ function snap_tab(u_in, u_out) =
      [u_out, snap_prong_l], [u_out + snap_slot_w, snap_prong_l], [u_out + snap_slot_w, base_t]];
 
 rail_half = concat(
-    [[slot_w / 2, joint_z], [slot_w / 2, base_t + slot_chamfer], [slot_w / 2 + slot_chamfer, base_t]],
+    [[slot_w / 2, joint_z]], lead_in([slot_w / 2, base_t], [0, 1], [1, 0], slot_lead_in),
     snap_tab(rail_tab_x - tab_l / 2, rail_tab_x + tab_l / 2),
     [[rail_half_l, base_t], [rail_half_l, gusset_end_h]],
     gusset(rail_finger_out, rail_half_l),
-    [[rail_finger_out, finger_top],
-     [rail_finger_in + finger_lead, finger_top], [rail_finger_in, finger_top - finger_lead],
-     [rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
+    [[rail_finger_out, finger_top]],
+    lead_in([rail_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
+    [[rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
 // The finger root, and the Corner Reliefs at the closed end of the halving
@@ -394,12 +401,13 @@ cross_half = concat(
     [[tab_l / 2, 0], [tab_l / 2, base_t], [cross_notch, base_t], [cross_notch, 0],
      [cross_half_l, 0], [cross_half_l, gusset_end_h]],
     gusset(cross_finger_out, cross_half_l),
-    [[cross_finger_out, finger_top],
-     [cross_finger_in + finger_lead, finger_top], [cross_finger_in, finger_top - finger_lead],
-     [cross_finger_in, wing_z], [cross_slot_out + slot_chamfer, wing_z],
-     [cross_slot_out, wing_z - slot_chamfer], [cross_slot_out, joint_z],
-     [cross_slot_in, joint_z], [cross_slot_in, wing_z - slot_chamfer],
-     [cross_slot_in - slot_chamfer, wing_z], [cross_slot_in - post_w, wing_z],
+    [[cross_finger_out, finger_top]],
+    lead_in([cross_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
+    [[cross_finger_in, wing_z]],
+    lead_in([cross_slot_out, wing_z], [1, 0], [0, -1], slot_lead_in),
+    [[cross_slot_out, joint_z], [cross_slot_in, joint_z]],
+    lead_in([cross_slot_in, wing_z], [0, -1], [-1, 0], slot_lead_in),
+    [[cross_slot_in - post_w, wing_z],
      [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
 cross_outline = mirrored(cross_half);
 
@@ -424,11 +432,13 @@ base_reliefs = slot_relief > 0 ? [for (s = base_slots, cx = [-1, 1], cy = [-1, 1
 // ---- Design rules ----
 
 assert(joint_fit >= 0 && finger_fit >= 0, "joint_fit and finger_fit must not be negative");
-assert(joint_z - base_t >= part_t && joint_z - base_t > slot_chamfer,
+assert(joint_z - base_t >= part_t && joint_z - base_t > slot_lead_in,
        "joint_z leaves too little Cross below the joint, above the Base");
 assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
 assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
-assert(cross_finger_in > cross_slot_out + slot_chamfer, "Cross finger runs into the Rail slot");
+assert(cross_finger_in > cross_slot_out + slot_lead_in, "Cross finger runs into the Rail slot");
+assert(slot_lead_in > 0 && finger_lead_in > 0 && finger_lead_in < min(finger_w, finger_h),
+       "Lead-ins must be positive, and the finger Lead-in smaller than the finger");
 assert(cross_slot_in - post_w > 0, "Locating posts cross the centre line");
 assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + gusset_ctrl_dx < cross_half_l,
        "Gusset control point lies past the Part's end");
@@ -440,7 +450,7 @@ assert(base_t > 0 && tab_l > 0, "base_t and tab_l must be positive");
 assert(gusset_end_h > base_t, "The gussets end below the top of the Base");
 assert(base_rim >= hole_margin, "base_rim leaves less than hole_margin outside the Rail slots");
 assert(slot_relief >= 0 && 2 * slot_relief <= slot_w, "slot_relief must be between 0 and half the slot width");
-assert(rail_tab_x - tab_l / 2 - snap_slot_w >= slot_w / 2 + slot_chamfer + hole_margin,
+assert(rail_tab_x - tab_l / 2 - snap_slot_w >= slot_w / 2 + slot_lead_in + hole_margin,
        "Rail tab runs into the Rail's halving slot");
 assert(rail_tab_x + snap_recess_l / 2 + hole_margin <= rail_half_l,
        "Rail tab slot leaves less than hole_margin to the end of the Base");
