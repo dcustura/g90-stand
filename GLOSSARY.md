@@ -60,6 +60,10 @@ _Avoid_: Coupon, sample, test print, section
 The deliberate gap between mating surfaces, so printed pieces slide or press together as intended.
 _Avoid_: Tolerance, clearance, play
 
+**Corner Relief**:
+A small round hole through the inside corner of a slot, so the square corner of the Part that slides in can reach the end of the slot. Needed because printed inside corners come out rounded.
+_Avoid_: Dog-bone, relief hole, notch
+
 **Snap**:
 A joint where one Part flexes past a catch on another and springs back, holding the two together until deliberately released. Its interference is set separately from Fit.
 _Avoid_: Click, clip, latch, snap-fit

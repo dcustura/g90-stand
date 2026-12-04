@@ -127,7 +127,7 @@ base_t = 3;
 base_rim = 6;
 // Length of each tab on the Rails and the Cross that drops into a Base slot
 tab_l = 20;
-// Radius of the relief holes in the corners of the Base slots (0 for none)
+// Radius of the Corner Reliefs in the inside corners of the Base slots and the halving slots (0 for none)
 slot_relief = 1;
 
 /* [Snap] */
@@ -152,8 +152,8 @@ part_t = 5;
 joint_fit = 0.35;
 // Gap per side between the fingers and the body or handles
 finger_fit = 0.75;
-// Chamfer on the slot mouths
-slot_chamfer = 0.8;
+// Chamfer on the slot mouths; generous, as printed outside corners bulge
+slot_chamfer = 1.5;
 
 /* [Lightening holes] */
 // Radii to try, largest first
@@ -219,9 +219,10 @@ cross_finger_out = cross_finger_in + finger_w;
 cross_slot_in = rail_y - slot_w / 2;
 cross_slot_out = rail_y + slot_w / 2;
 // Printed slot corners fill in, so a square tab can't reach them. Each
-// corner gets a relief hole through it, centred on the diagonal into the
-// slot; it cuts relief_bite into each wall.
+// inside corner gets a Corner Relief through it, centred on the diagonal into
+// the slot; it cuts relief_bite into each wall.
 relief_bite = slot_relief * (1 - 1 / sqrt(2));
+relief_in = slot_relief / sqrt(2);
 // The Base: a strip under the channel, as long as the Rails.
 base_half_w = rail_y + slot_w / 2 + relief_bite + base_rim;
 // The notch in the Cross that straddles the Base
@@ -382,7 +383,10 @@ rail_half = concat(
      [rail_finger_in, support_z], [tower_x, support_z], [tower_x, wing_z], [0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
-rail_reliefs = with_mirrors([[rail_finger_in, support_z, finger_relief]]);
+// The finger root, and the Corner Reliefs at the closed end of the halving
+// slot, which takes the Cross from below.
+rail_reliefs = with_mirrors(concat([[rail_finger_in, support_z, finger_relief]],
+    slot_relief > 0 ? [[slot_w / 2 - relief_in, joint_z - relief_in, slot_relief]] : []));
 
 // The Cross straddles the Base, with one tab down into it at the centre; its
 // ends stand on the table.
@@ -399,8 +403,14 @@ cross_half = concat(
      [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
 cross_outline = mirrored(cross_half);
 
+// Corner Reliefs at the closed ends of the halving slots, which take the
+// Rails from above.
+cross_reliefs = slot_relief > 0 ? with_mirrors([
+    [cross_slot_in + relief_in, joint_z + relief_in, slot_relief],
+    [cross_slot_out - relief_in, joint_z + relief_in, slot_relief]]) : [];
+
 rail_holes = with_mirrors(place_holes(hole_grid(right_half(rail_half), rail_reliefs)));
-cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), [])));
+cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), cross_reliefs)));
 
 // The Base, flat in its final place: [x, y, length along x, width along y]
 // for each slot. One per Rail tab, and the Cross tab at the centre.
@@ -409,7 +419,7 @@ base_slots = concat(
     [[0, 0, slot_w, base_slot_l]]);
 // A relief at each corner of each slot.
 base_reliefs = slot_relief > 0 ? [for (s = base_slots, cx = [-1, 1], cy = [-1, 1])
-    [s.x + cx * (s[2] / 2 - slot_relief / sqrt(2)), s.y + cy * (s[3] / 2 - slot_relief / sqrt(2)), slot_relief]] : [];
+    [s.x + cx * (s[2] / 2 - relief_in), s.y + cy * (s[3] / 2 - relief_in), slot_relief]] : [];
 
 // ---- Design rules ----
 
@@ -536,7 +546,7 @@ module part_from(t, holes)
         }
 
 module rail() part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
-module cross() part_from(part_t, cross_holes) polygon(cross_outline);
+module cross() part_from(part_t, concat(cross_reliefs, cross_holes)) polygon(cross_outline);
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
 module base()
