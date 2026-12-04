@@ -18,7 +18,7 @@ To assemble, lay the Base down and stand the Cross in its centre slot, then pres
 
 _The Layout: one Rail, the Cross and the Base. Print the Rail twice._
 
-`make` renders the Layout (one Rail, the Cross and the Base) and the Test Pieces for each Variant into `build/`. Print the Rail twice.
+`make` renders the Layout (one Rail, the Cross and the Base) and the Test Pieces into `build/`. Print the Rail twice.
 
 Print the Test Pieces first:
 
@@ -26,7 +26,6 @@ Print the Test Pieces first:
 - `handle_grip`: try it on a real handle to check `finger_fit` and the support height.
 - `base_snap`: push the Rail tab into its Base piece until it clicks, then pull it out again; tune `snap_bite` and `snap_hold_angle` if it is too loose or too stiff. Push the Cross tab into the other Base piece to check `joint_fit`, and that the Cross notch clears the Base edge.
 
-## Variants
+## Measurements
 
-- `estimated`: the handle dimensions and connector positions are estimates.
-- `measured`: fill in your own measurements of `handle_w`, `handle_overhang`, `handle_h`, `so239_x`, `elbow_drop`, `elbow_d`, `dc_x`, `dc_drop`, `dc_d` and `dc_lead_d`. The rear panel height follows from the plugs. If a plug's run can't pass under its handle, or a plug doesn't fit the channel, an assert says so.
+The Counterpart Parameters are measured on a real G90 with the plugs in use: an SO-239 elbow (20 mm across, reaching 43 mm below the panel) and a Powerpole DC plug whose lead bends sideways. The grounding knob is only cleared; no ground lead runs through the stand. With a different elbow or DC plug, re-measure `so239_x`, `so239_y`, `elbow_drop`, `elbow_d`, `dc_x`, `dc_y`, `dc_drop`, `dc_d` and `dc_lead_d`. The rear panel height follows from the plugs. If a plug's run can't pass under its handle, or a plug doesn't fit the channel, an assert says so.

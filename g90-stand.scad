@@ -22,6 +22,8 @@
 // The SO-239 elbow and the Powerpole DC plug hang into the channel between
 // the Rails and run outward along it, under the handles; the radio sits as
 // low as they allow above the Base (panel_z is derived).
+// The Rail webs and the Cross wings stop wing_gap under the panel, clear
+// of the grounding knob.
 //
 // The Base is a strip under the channel, not a plate under the whole
 // footprint: it only has to keep bumps in an uneven surface away from the
@@ -41,36 +43,47 @@ section = false;
 
 /* [Counterpart: G90] */
 body_w = 120;
-body_d = 45;
-body_l = 210;
+body_d = 45.7;
+body_l = 212;
 // Thickness of each rear handle (x)
-handle_w = 10;
+handle_w = 2;
 // How far the handles stick out past the rear panel
-handle_overhang = 20;
+handle_overhang = 16.5;
 // Height of the handles across the body depth (y)
-handle_h = 51;
+handle_h = 42.5;
 // Height of the radio's centre of gravity above the rear panel
-cg_above_panel = 105;
+cg_above_panel = 110;
 
 /* [Counterpart: connectors] */
-// Half-width (y) of the connector row on the rear panel
-connector_half_d = 11.5;
-// How far the unused sockets stand off the panel
-socket_depth = 8;
-// ESTIMATE: x of the SO-239 relative to the panel centre; the elbow points outward, toward this end
-so239_x = -38.5;
-// ESTIMATE: from the panel to the axis of the elbow's horizontal leg
-elbow_drop = 31;
-// ESTIMATE: outer diameter of the elbow and its leg
-elbow_d = 19;
-// ESTIMATE: x of the Powerpole DC plug relative to the panel centre; its leads run outward, toward this end
-dc_x = 40;
-// ESTIMATE: from the panel to the lowest point of the Powerpole and its lead bend
-dc_drop = 35;
-// ESTIMATE: width of the Powerpole housing
-dc_d = 16;
-// ESTIMATE: thickness of the DC lead bundle running out under the handle
-dc_lead_d = 6;
+// Half-width (y) of the socket row on the rear panel
+connector_half_d = 9.85;
+// How far the unused sockets stand off the panel (0: they are flush)
+socket_depth = 0;
+// Grounding knob: x and y of its centre relative to the panel centre (y positive toward the top edge)
+ground_x = 42;
+ground_y = -10.85;
+// Grounding knob diameter
+ground_d = 12;
+// How far the grounding knob stands off the panel
+ground_h = 8;
+// x of the SO-239 relative to the panel centre; the elbow points outward, toward this end
+so239_x = -40;
+// y of the SO-239 relative to the panel centre, positive toward the top edge
+so239_y = 0.15;
+// from the panel to the axis of the elbow's horizontal leg
+elbow_drop = 33;
+// outer diameter of the elbow and its leg
+elbow_d = 20;
+// x of the Powerpole DC plug relative to the panel centre; its leads run outward, toward this end
+dc_x = 47;
+// y of the Powerpole DC plug relative to the panel centre, positive toward the top edge
+dc_y = 7.15;
+// from the panel to the lowest point of the Powerpole and its lead bend
+dc_drop = 26;
+// width of the Powerpole housing
+dc_d = 7.4;
+// thickness of the DC lead bundle running out under the handle
+dc_lead_d = 2.5;
 
 /* [Stand layout] */
 // Air between the lowest plug and the top of the Base
@@ -80,7 +93,7 @@ handle_gap = 1;
 // Minimum gap between a plug or cable and the Rails' inner faces
 channel_gap = 1;
 // Rail centre plane, inset from the long edge of the rear panel
-rail_inset = 3;
+rail_inset = 4.5;
 // Height where the halving joints meet: Cross below, Rail above
 joint_z = 20;
 // Finger height above the support level
@@ -106,7 +119,7 @@ cross_half_l = 100;
 // Width of the locating posts just inside the slots
 post_w = 5;
 // Gap between the rear panel and the Rail web, Cross wings and posts
-wing_gap = 2;
+wing_gap = 9;
 
 /* [Base] */
 base_t = 3;
@@ -455,21 +468,27 @@ assert(cross_slot_in - post_w >= connector_half_d, "Locating posts enter the con
 // Plug Keep-out Zones: each plug hangs from the panel at x, then its run
 // (elbow leg and coax, or DC leads) heads outward along the channel, under
 // that end's handle and out past the Part ends.
-// [name, x, hanging width, drop to lowest point, run width, drop to run top]
+// [name, x, y, hanging width, drop to lowest point, run width, drop to run top]
 plugs = [
-    ["Elbow", so239_x, elbow_d, elbow_drop + elbow_d / 2, elbow_d, elbow_drop - elbow_d / 2],
-    ["DC", dc_x, dc_d, dc_drop, dc_lead_d, dc_drop - dc_lead_d]];
+    ["Elbow", so239_x, so239_y, elbow_d, elbow_drop + elbow_d / 2, elbow_d, elbow_drop - elbow_d / 2],
+    ["DC", dc_x, dc_y, dc_d, dc_drop, dc_lead_d, dc_drop - dc_lead_d]];
 function plug_check(p) =
-    assert(abs(p[1]) - p[2] / 2 >= part_t / 2 + channel_gap,
+    assert(abs(p[1]) - p[3] / 2 >= part_t / 2 + channel_gap,
            str(p[0], " plug hits the Cross: move it further from x = 0"))
-    assert(max(p[2], p[4]) / 2 + channel_gap <= rail_y - part_t / 2,
-           str(p[0], " plug or run is wider than the channel between the Rails"))
-    assert(p[5] >= handle_overhang + handle_gap,
-           str(p[0], " run passes ", p[5] - handle_overhang,
+    assert(abs(p[2]) + max(p[3], p[5]) / 2 + channel_gap <= rail_y - part_t / 2,
+           str(p[0], " plug or run does not fit the channel between the Rails"))
+    assert(p[6] >= handle_overhang + handle_gap,
+           str(p[0], " run passes ", p[6] - handle_overhang,
                " mm under the handle, less than handle_gap: the radio's handles block this route,",
                " and no stand dimension can change that"))
     true;
 plug_checks = [for (p = plugs) plug_check(p)];
+
+// Grounding knob Keep-out Zone: a cylinder ground_h deep under the panel.
+// The Rail webs and the Cross wings stop wing_gap below the panel.
+assert(abs(ground_x) - ground_d / 2 >= part_t / 2, "The grounding knob hits the Cross");
+assert(wing_gap > ground_h || abs(ground_y) + ground_d / 2 <= rail_y - part_t / 2,
+       "The grounding knob hangs into a Rail web: raise wing_gap past ground_h");
 
 // Print bed.
 // Where each Part sits across the Layout (y): Rail, then Cross, then Base.
@@ -555,19 +574,24 @@ module handles()
             cube([handle_w, handle_h, handle_stand_in_l]);
 
 module connector_zone()
-    translate([-body_w / 2, -connector_half_d, panel_z - socket_depth])
+    if (socket_depth > 0) translate([-body_w / 2, -connector_half_d, panel_z - socket_depth])
         cube([body_w, 2 * connector_half_d, socket_depth]);
 
 // A plug hanging from the panel, then its run outward along x past the Part ends.
 module plug_zone(p) {
     x = p[1];
-    translate([x - p[2] / 2, -p[2] / 2, panel_z - p[3]]) cube([p[2], p[2], p[3]]);
-    translate([x < 0 ? -zone_reach : x, -p[4] / 2, panel_z - p[3]])
-        cube([zone_reach - abs(x), p[4], p[3] - p[5]]);
+    y = p[2];
+    translate([x - p[3] / 2, y - p[3] / 2, panel_z - p[4]]) cube([p[3], p[3], p[4]]);
+    translate([x < 0 ? -zone_reach : x, y - p[5] / 2, panel_z - p[4]])
+        cube([zone_reach - abs(x), p[5], p[4] - p[6]]);
 }
+
+module ground_zone()
+    translate([ground_x, ground_y, panel_z - ground_h]) cylinder(d = ground_d, h = ground_h);
 
 module keep_out_zones() {
     connector_zone();
+    ground_zone();
     for (p = plugs) plug_zone(p);
 }
 
