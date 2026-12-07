@@ -112,6 +112,8 @@ channel_gap = 1;
 rail_inset = 4.5;
 // Least material each Part keeps beside a halving slot: the Rail above its slot, the Cross below its slots
 joint_min_web = 12;
+// How far the halving joints meet above halfway: shortens the Cross slots, so the Cross bends less there, and lengthens the Rail slot
+joint_raise = 3;
 // Rail finger height above the support level
 finger_h = 45;
 // Cross finger height above the support level: taller, so the Cross holds the wide faces over more of their height
@@ -272,9 +274,9 @@ cross_finger_top = support_z + cross_finger_h;
 wing_z = panel_z - wing_gap;
 // Top of the Cross centre, under the sockets
 cross_centre_z = panel_z - socket_depth - wing_gap;
-// Height where the halving joints meet, Cross below and Rail above: halfway
-// up the height they share, from the Base to the web, so each Part keeps half.
-joint_z = (base_t + wing_z) / 2;
+// Height where the halving joints meet, Cross below and Rail above: joint_raise
+// above halfway up the height they share, from the Base to the web.
+joint_z = (base_t + wing_z) / 2 + joint_raise;
 // The face Fit Test Piece reaches hole_margin below the Cross's Rail slots.
 test_face_band = wing_z - joint_z + hole_margin;
 // Rail fingers grip the outside faces of the handles; the Lip, where the web
