@@ -49,7 +49,7 @@ A Design's Parts shown in their final, mated positions together with stand-ins f
 _Avoid_: Assembled view, both, preview
 
 **Layout**:
-All of a Design's Parts placed side by side, without overlapping; the arrangement an Export contains. One per Design. Print orientation is left to the slicer.
+All of a Design's Parts placed side by side, without overlapping; the arrangement an Export contains. One per Design. Each Part fits the print bed, but the Layout as a whole need not: the slicer spreads it over Plates. Print orientation is left to the slicer.
 _Avoid_: Both, all, combo, set
 
 **Test Piece**:

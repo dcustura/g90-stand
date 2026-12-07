@@ -1,31 +1,32 @@
 # G90 stand
 
-![The G90 stand: two Rails and the Cross slotted together on the Base](docs/g90-stand-assembly.png)
+![The G90 stand: two Rails and the Cross slotted together on the Base, with a Fork at each end](docs/g90-stand-assembly.png)
 
 A flat-pack, 3D-printed stand that holds a Xiegu G90 upright for portable operation: the radio stands on the ends of its rear handles, control panel up. The 90° UHF elbow on the SO-239 and the Powerpole DC plug hang into the channel between the Rails and run outward under the handles, so the radio sits as low as those plugs allow (the rear panel is about 47 mm above the table). A Base under the channel keeps stones and bumps in an uneven surface away from the plugs.
 
-Three flat Parts slot and snap together, with no tools or fasteners:
+Four flat Parts slot and snap together, with no tools or fasteners:
 
-- **Rail** (print 2): carries the handle ends and grips the handles from outside.
+- **Rail** (print 2): carries the handle ends. Each handle end sits in a pocket between the Lip (the Rail's web, carried out to the handle) and the finger, so it can't slide off either way.
 - **Cross** (print 1): crosses both Rails and grips the wide faces of the body. Its ends step down past the Base and stand on the table as feet.
 - **Base** (print 1): a 3 mm strip under the channel. The Rails' tabs snap into its slots, so the stand lifts as one piece; the Cross's tab drops into its centre slot and is trapped there by the Rails.
+- **Fork** (print 2): lies flat at each end, level with the rear panel. Its two Tines run inward along the radio's wide faces, so the radio's rear end can't twist or tip across them. Slots in its block pass the Rail fingers, and its bridge sits in a notch between two jaws on each Rail. Its grip sticks out past the Rail ends. It is held by friction only.
 
-Every Part has `G90` sunk into it (up one finger of the Rail and of the Cross, and on the Base), so it can't be mixed up with a stand for another radio; `design_label` sets the text. The Base also says `TOP` on its top face.
+Every Part has `G90` sunk into it (up one finger of the Rail and of the Cross, on the Base and on the Fork's grip), so it can't be mixed up with a stand for another radio; `design_label` sets the text. The Base also says `TOP` on its top face.
 
-To assemble, lay the Base down, `TOP` up, and stand the Cross in its centre slot, then press both Rails down onto the Cross until their tabs click into the Base. To take it apart, pull the Rails firmly up out of the Base.
+To assemble, lay the Base down, `TOP` up, and stand the Cross in its centre slot, then press both Rails down onto the Cross until their tabs click into the Base. Seat the radio, then slide a Fork in from each end, along the radio's width, until it stops against the Rail fingers. To take it apart, pull the Forks out, lift the radio off, then pull the Rails firmly up out of the Base.
 
 ## Building
 
-![The Layout: one Rail, the Cross and the Base. Print the Rail twice.](docs/g90-stand-layout.png)
+![The Layout: one Rail, the Cross, the Base and one Fork. Print the Rail and the Fork twice.](docs/g90-stand-layout.png)
 
-_The Layout: one Rail, the Cross and the Base. Print the Rail twice._
+_The Layout: one Rail, the Cross, the Base and one Fork. Print the Rail and the Fork twice._
 
-`make` renders the Layout (one Rail, the Cross and the Base) and the Test Pieces into `build/`. Print the Rail twice.
+`make` renders the Layout (one Rail, the Cross, the Base and one Fork) and the Test Pieces into `build/`. Print the Rail and the Fork twice. Each Part fits a 220 × 220 mm bed, but the whole Layout does not: let the slicer spread it over several plates.
 
 Print the Test Pieces first:
 
 - `joint`: push the two pieces together to check `joint_fit`.
-- `handle_grip`: try it on a real handle to check `finger_fit` and the support height, and that the 7 mm `G90` on the finger reads clearly.
+- `fork`: one Rail end and a whole Fork. Hold the Rail end against a real handle end to check `finger_fit`, the pocket between the Lip and the finger, and that the 7 mm `G90` on the finger reads clearly. Slide the Fork's slot over the finger and its bridge into the notch to check `joint_fit`, then slide the Tines along the radio's wide faces: they must pass the handle and stay clear of the rubber feet.
 - `base_snap`: push the Rail tab into its Base piece until it clicks, then pull it out again; tune `snap_bite` and `snap_hold_angle` if it is too loose or too stiff. Push the Cross tab into the other Base piece to check `joint_fit`, and that the Cross notch clears the Base edge.
 
 ## Measurements
