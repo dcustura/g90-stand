@@ -12,11 +12,12 @@
 //                    the Rails stand on it and the Cross straddles it.
 //                    A Label sunk into its top face shows which side is up.
 //   Fork  (print 2): part_t thick, lies flat in the XY plane at each end, its
-//                    bottom face flush with the rear panel. Two Tines run
-//                    inward along the radio's wide faces and stop it twisting
-//                    or tipping across them. Slots in its block pass the Rail
-//                    fingers; past them, its bridge sits in a horizontal notch
-//                    in each Rail, between two jaws. Its outer end, the grip,
+//                    bottom face flush with the rear panel. Two tapered Tines
+//                    run inward along the radio's wide faces and stop it
+//                    twisting or tipping across them. They join two arms, one
+//                    outside each Rail finger; past the fingers, an arched
+//                    bridge joins the arms and sits in a horizontal notch in
+//                    each Rail, between two jaws. Its outer end, the grip,
 //                    sticks out past the jaws. It is held by friction only.
 // Every Part carries a Label naming the radio, so it can't be mixed up with
 // a stand for another radio: on the Base beside TOP, up one finger of the
@@ -137,8 +138,10 @@ post_w = 5;
 wing_gap = 9;
 
 /* [Fork] */
-// Width of each Tine (y)
+// Width of each Tine at its root (y), where it bends most
 fork_tine_w = 12;
+// Width of each Tine at its rounded tip
+fork_tine_tip_w = 5;
 // Where the Tines stop, short of the Cross (x)
 fork_tine_end = 20;
 // How far the Fork sticks out past the Rail ends; at 0 it is flush with their feet, and still sticks out past the jaws
@@ -147,6 +150,10 @@ fork_grip = 0;
 fork_notch_l = 15;
 // Thickness of the Rail jaws above and below the notch
 fork_jaw = 6;
+// Width (x) of the Fork's bridge in the middle, under the arch between the Rail fingers
+fork_bridge_w = 12;
+// Radius of the rounding at the Fork's two outer corners
+fork_round = 12;
 
 /* [Base] */
 base_t = 3;
@@ -268,10 +275,12 @@ cross_slot_out = rail_y + slot_w / 2;
 fork_z = panel_z;
 fork_tine_in = body_d / 2 + finger_fit;
 fork_half_w = fork_tine_in + fork_tine_w;
-// The block's inner edge is flush with the Rail fingers' inner faces; its
-// slots pass the fingers and end just past them, where the bridge begins.
+// Each arm runs along the outer side of a Rail finger, from flush with the
+// finger's inner face; the bridge joins the arms just past the fingers.
 fork_in = rail_finger_in;
 fork_slot_end = rail_finger_out + joint_fit / 2;
+// The arms' inner edges, beside the Rail fingers' outer faces (y).
+fork_arm_in = rail_y + slot_w / 2;
 fork_out = rail_half_l + fork_grip;
 // The notch in each Rail that the bridge sits in, between two jaws (v).
 notch_lo = fork_z - joint_fit / 2;
@@ -527,26 +536,40 @@ cross_half = concat(
      [cross_slot_in - post_w, cross_centre_z], [0, cross_centre_z]]);
 cross_outline = mirrored(cross_half);
 
-// The Fork, in the XY plane: the Tines and the block, less a slot over each
-// Rail finger. Every outside corner is rounded by slot_lead_in, which makes
-// the Lead-ins at the slot mouths; the rounding shrinks the outline by its
-// radius and grows it back, so it would wipe out a Tine up to twice as wide.
-module fork_profile()
-    offset(r = slot_lead_in) offset(delta = -slot_lead_in) difference() {
-        union() {
-            for (s = [-1, 1]) translate([fork_tine_end, s > 0 ? fork_tine_in : -fork_half_w])
-                square([fork_out - fork_tine_end, fork_tine_w]);
-            translate([fork_in, -fork_half_w]) square([fork_out - fork_in, 2 * fork_half_w]);
-        }
-        for (s = [-1, 1]) translate([fork_in - 1, s * rail_y - slot_w / 2])
-            square([fork_slot_end - fork_in + 1, slot_w]);
-    }
-// Corner Reliefs at the closed ends of the Fork slots.
-fork_reliefs = slot_relief > 0 ? [for (s = [-1, 1], e = [-1, 1])
-    [fork_slot_end - relief_in, s * rail_y + e * (slot_w / 2 - relief_in), slot_relief]] : [];
-// The Fork's Label runs across its outer end, centred between the jaws and
-// the end.
-fork_label_at = [(jaw_x + fork_out) / 2, 0];
+// The Fork, in the XY plane, holds material only where it is strained.
+// Pushed sideways by the radio, each Tine bends most at its root, so it
+// narrows from fork_tine_w there as the square root of the distance from its
+// tip, for about even strain all along, down to fork_tine_tip_w near its
+// rounded tip.
+// The Tines join two arms, one outside each Rail finger, and the arms' inner
+// edges bear on the fingers' outer faces. The bridge ties the arms together
+// past the fingers; between the fingers, where nothing bears on it, its
+// inner edge is a half-ellipse arch, fork_bridge_w short of its outer end.
+fork_tip_x = fork_tine_end + fork_tine_tip_w / 2;
+fork_arch = [fork_out - fork_bridge_w - fork_slot_end, rail_y - slot_w / 2];
+function fork_tine_y(x) = fork_tine_in
+    + max(fork_tine_tip_w, fork_tine_w * sqrt(max(0, x - fork_tine_end) / (fork_in - fork_tine_end)));
+// The half at y >= 0, counter-clockwise from the outer end's middle to the
+// arch's crown.
+fork_half = concat(
+    [[fork_out, 0]],
+    round_corner([fork_out, fork_half_w], [0, -1], [-1, 0], fork_round),
+    [for (i = [0 : bezier_steps]) let (x = fork_in - (fork_in - fork_tip_x) * i / bezier_steps) [x, fork_tine_y(x)]],
+    [for (a = [90 + 180 / bezier_steps : 180 / bezier_steps : 270 - 180 / bezier_steps])
+        [fork_tip_x, fork_tine_in + fork_tine_tip_w / 2] + fork_tine_tip_w / 2 * [cos(a), sin(a)]],
+    [[fork_tip_x, fork_tine_in], [fork_in, fork_tine_in]],
+    round_corner([fork_in, fork_arm_in], [0, 1], [1, 0], min(slot_lead_in, fork_tine_in - fork_arm_in)),
+    [[fork_slot_end, fork_arm_in]],
+    [for (a = [90 : -90 / bezier_steps : 0]) [fork_slot_end + fork_arch.x * cos(a), fork_arch.y * sin(a)]]);
+fork_outline = concat(fork_half, [for (i = [len(fork_half) - 2 : -1 : 1]) [fork_half[i].x, -fork_half[i].y]]);
+module fork_profile() polygon(fork_outline);
+// Corner Reliefs where the arms' inner edges meet the bridge, at the fingers'
+// outer corners.
+fork_reliefs = slot_relief > 0 ? [for (s = [-1, 1])
+    [fork_slot_end - relief_in, s * (fork_arm_in - relief_in), slot_relief]] : [];
+// The Fork's Label runs across the middle of the bridge, as large as on the
+// fingers.
+fork_label_at = [fork_out - fork_bridge_w / 2, 0];
 
 // Corner Reliefs at the closed ends of the halving slots, which take the
 // Rails from above.
@@ -676,9 +699,12 @@ assert(wing_gap > ground_h || abs(ground_y) + ground_d / 2 <= rail_y - part_t / 
 
 // The Fork and the notch it sits in.
 assert(fork_notch_l > 0 && fork_grip >= 0, "fork_notch_l must be positive, fork_grip not negative");
-assert(fork_tine_w > 2 * slot_lead_in, "fork_tine_w must be more than twice slot_lead_in, or the rounding wipes out the Tines");
+assert(fork_tine_tip_w > 0 && fork_tine_tip_w < fork_tine_w, "fork_tine_tip_w must be positive and less than fork_tine_w");
 assert(fork_tine_end >= part_t / 2 + finger_fit, "The Tines reach the Cross fingers: raise fork_tine_end");
-assert(fork_tine_end + 2 * slot_lead_in <= fork_in, "The Tines are too short: lower fork_tine_end");
+assert(fork_tip_x < fork_in, "The Tines are too short: lower fork_tine_end");
+assert(fork_arch.x > 0 && fork_arch.y > 0, "The bridge leaves no arch between the fingers: lower fork_bridge_w");
+assert(fork_round > 0 && fork_round <= fork_half_w - fork_arm_in && fork_round <= fork_out - fork_in,
+       "fork_round must be positive, and stay outside the Rails and short of the arms' inner ends");
 assert(fork_jaw >= hole_margin && fork_jaw >= corner_round + slot_lead_in,
        "fork_jaw leaves the Rail too thin around the notch: at least hole_margin and corner_round + slot_lead_in");
 assert(jaw_lo - corner_round >= gusset_end_h + corner_round && jaw_hi + corner_round <= finger_top - corner_round,
@@ -686,8 +712,11 @@ assert(jaw_lo - corner_round >= gusset_end_h + corner_round && jaw_hi + corner_r
 assert(jaw_x - corner_round >= u_at(rail_end, jaw_lo), "The lower jaw does not stand out of the gusset: lengthen fork_notch_l");
 assert(fork_slot_end + slot_relief + hole_margin <= jaw_x,
        "Too little bridge between the Fork's slots and the notch mouth: lengthen fork_notch_l");
-assert(fork_out - jaw_x >= label_size + 2 * label_clear && label_box(design_label, label_size).x + 2 * label_clear <= 2 * fork_half_w,
-       "The Fork's Label does not fit past the jaws: lower label_size or lengthen fork_grip");
+fork_label_y = label_box(design_label, finger_label_size).x / 2 + label_clear;
+assert(fork_bridge_w >= finger_label_size + 2 * label_clear && fork_label_y < fork_arch.y
+       && fork_slot_end + fork_arch.x * sqrt(1 - (fork_label_y / fork_arch.y) ^ 2) + label_clear
+          <= fork_label_at.x - finger_label_size / 2,
+       "The Fork's Label does not fit the bridge: widen fork_bridge_w");
 // Body and handles: the Tines stand outside the body's wide faces; the block
 // starts outside the handles.
 assert(fork_tine_in > body_d / 2 && fork_tine_in > handle_h / 2, "The Tines enter the body or the handles");
@@ -707,9 +736,7 @@ assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed
 
 function part_area(P, holes) = area(P) - vsum([for (h = holes) PI * h[2] ^ 2]);
 base_area = 2 * rail_half_l * 2 * base_half_w - vsum([for (s = base_slots) s[2] * s[3]]);
-// The Fork's area ignores its rounded corners and Corner Reliefs.
-fork_area = 2 * (fork_in - fork_tine_end) * fork_tine_w + (fork_out - fork_in) * 2 * fork_half_w
-            - 2 * (fork_slot_end - fork_in) * slot_w;
+fork_area = area(fork_outline);
 solid_g = ((2 * part_area(rail_outline, rail_holes) + part_area(cross_outline, cross_holes) + 2 * fork_area) * part_t
            + base_area * base_t) / 1000 * density;
 
@@ -766,7 +793,7 @@ module cross()
 module fork()
     difference() {
         part_from(part_t, fork_reliefs) fork_profile();
-        label(design_label, label_size, fork_label_at, part_t, 90);
+        label(design_label, finger_label_size, fork_label_at, part_t, 90);
     }
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
