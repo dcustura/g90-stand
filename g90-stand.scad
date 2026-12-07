@@ -140,10 +140,10 @@ wing_gap = 9;
 fork_tine_w = 12;
 // Width of each Tine at its rounded tip
 fork_tine_tip_w = 5;
-// Where the Tines stop, short of the Cross (x)
-fork_tine_end = 20;
-// How far the Fork sticks out past the Rail ends; at 0 it is flush with their feet, and still sticks out past the jaws
-fork_grip = 0;
+// How far the Tines reach inward from the arms, along the radio's wide faces
+fork_tine_l = 20;
+// How far the Fork sticks out past the Rail jaws, to be gripped
+fork_grip = 8;
 // Length of the notch in each Rail that the Fork's bridge sits in, from the finger outward
 fork_notch_l = 15;
 // Thickness of the Rail jaws above and below the notch
@@ -280,14 +280,15 @@ fork_half_w = fork_tine_in + fork_tine_w;
 // Each arm runs along the outer side of a Rail finger, from flush with the
 // finger's inner face; the bridge joins the arms just past the fingers.
 fork_in = rail_finger_in;
+fork_tine_end = fork_in - fork_tine_l;
 fork_slot_end = rail_finger_out + joint_fit / 2;
 // The arms' inner edges, beside the Rail fingers' outer faces (y).
 fork_arm_in = rail_y + slot_w / 2;
-fork_out = rail_half_l + fork_grip;
 // The notch in each Rail that the bridge sits in, between two jaws (v).
 notch_lo = fork_z - joint_fit / 2;
 notch_hi = fork_z + part_t + joint_fit / 2;
 jaw_x = rail_finger_out + fork_notch_l;
+fork_out = jaw_x + fork_grip;
 jaw_lo = notch_lo - fork_jaw;
 jaw_hi = notch_hi + fork_jaw;
 // Printed slot corners fill in, so a square tab can't reach them. Each
@@ -707,8 +708,8 @@ assert(wing_gap > ground_h || abs(ground_y) + ground_d / 2 <= rail_y - part_t / 
 // The Fork and the notch it sits in.
 assert(fork_notch_l > 0 && fork_grip >= 0, "fork_notch_l must be positive, fork_grip not negative");
 assert(fork_tine_tip_w > 0 && fork_tine_tip_w < fork_tine_w, "fork_tine_tip_w must be positive and less than fork_tine_w");
-assert(fork_tine_end >= part_t / 2 + finger_fit, "The Tines reach the Cross fingers: raise fork_tine_end");
-assert(fork_tip_x < fork_in, "The Tines are too short: lower fork_tine_end");
+assert(fork_tine_end >= part_t / 2 + face_fit, "The Tines reach the Cross fingers: shorten fork_tine_l");
+assert(fork_tip_x < fork_in, "The Tines are too short: lengthen fork_tine_l");
 assert(fork_arch.x > 0 && fork_arch.y > 0, "The bridge leaves no arch between the fingers: lower fork_bridge_w");
 assert(fork_round > 0 && fork_round <= fork_half_w - fork_arm_in && fork_round <= fork_out - fork_in,
        "fork_round must be positive, and stay outside the Rails and short of the arms' inner ends");
@@ -761,7 +762,7 @@ tip = [atan(rail_half_l / cg_z), atan(foot_cross.y / cg_z),
 
 module report() {
     echo(str("Rear panel height: ", panel_z, " mm; support level ", support_z, " mm"));
-    echo(str("Footprint: ", 2 * fork_out, " x ", 2 * cross_half_l, " mm (", 2 * rail_half_l, " mm without the Fork grips)"));
+    echo(str("Footprint: ", 2 * max(rail_half_l, fork_out), " x ", 2 * cross_half_l, " mm"));
     echo(str("Layout: ", layout_size.x, " x ", layout_size.y, " mm"));
     echo(str("Lightening holes: Rail ", len(rail_holes), ", Cross ", len(cross_holes)));
     echo(str("Weight (2 Rails + Cross + Base + 2 Forks, PETG): ", round(solid_g * fill_fraction), " g at fill ",
