@@ -112,8 +112,10 @@ channel_gap = 1;
 rail_inset = 4.5;
 // Height where the halving joints meet: Cross below, Rail above
 joint_z = 35;
-// Finger height above the support level
+// Rail finger height above the support level
 finger_h = 45;
+// Cross finger height above the support level: taller, so the Cross holds the wide faces over more of their height
+cross_finger_h = 75;
 // Finger width
 finger_w = 12;
 // Radius of the rounded Lead-in at the top of each finger
@@ -267,6 +269,7 @@ support_z = panel_z - handle_overhang;
 rail_y = body_d / 2 - rail_inset;
 slot_w = part_t + joint_fit;
 finger_top = support_z + finger_h;
+cross_finger_top = support_z + cross_finger_h;
 // Top of the Rail web, the Cross wings and the posts, just under the panel
 wing_z = panel_z - wing_gap;
 // Top of the Cross centre, under the sockets
@@ -339,17 +342,17 @@ label_h = label_size;
 finger_label_size = finger_w - 2 * finger_label_inset;
 finger_label_box = label_box(design_label, finger_label_size);
 rail_label_at = [(rail_finger_in + rail_finger_out) / 2, (support_z + finger_top - finger_lead_in) / 2];
-cross_label_at = [(cross_finger_in + cross_finger_out) / 2, (wing_z + finger_top - finger_lead_in) / 2];
+cross_label_at = [(cross_finger_in + cross_finger_out) / 2, (wing_z + cross_finger_top - finger_lead_in) / 2];
 
 // ---- Geometry helpers ----
 
 function bezier(p0, p1, p2, t) = (1 - t) ^ 2 * p0 + 2 * (1 - t) * t * p1 + t ^ 2 * p2;
 
 // Concave gusset from a Part's end (u_end, gusset_end_h) up to the finger's
-// top outer corner, interior points only.
-function gusset(finger_out, u_end) =
+// top outer corner (finger_out, top), interior points only.
+function gusset(finger_out, u_end, top) =
     [for (i = [bezier_steps - 1 : -1 : 1])
-        bezier([finger_out, finger_top], [finger_out + gusset_ctrl_dx, support_z],
+        bezier([finger_out, top], [finger_out + gusset_ctrl_dx, support_z],
                [u_end, gusset_end_h], i / bezier_steps)];
 
 // How far from an outside corner a rounding of radius r starts along each
@@ -371,14 +374,14 @@ function round_corner(p, a, b, r) =
 // gusset to the top outer corner of the finger, with all three corners
 // rounded. The gusset meets the rounded corners along its tangents there;
 // the gusset points those roundings cut off are dropped.
-function rounded_end(finger_out, u_end, v_foot) =
+function rounded_end(finger_out, u_end, v_foot, finger_top) =
     let (foot = [u_end, v_foot], top = [u_end, gusset_end_h], tip = [finger_out, finger_top],
          ctrl = [finger_out + gusset_ctrl_dx, support_z],
          top_cut = round_cut([0, -1], ctrl - top, corner_round),
          tip_cut = round_cut(ctrl - tip, [-1, 0], corner_round))
     concat(round_corner(foot, [-1, 0], [0, 1], end_round),
            round_corner(top, [0, -1], ctrl - top, corner_round),
-           [for (q = gusset(finger_out, u_end)) if (norm(q - top) > top_cut && norm(q - tip) > tip_cut) q],
+           [for (q = gusset(finger_out, u_end, finger_top)) if (norm(q - top) > top_cut && norm(q - tip) > tip_cut) q],
            round_corner(tip, ctrl - tip, [-1, 0], corner_round));
 
 // A symmetric outline from its right half, which starts off the centre line
@@ -517,7 +520,7 @@ function with_jaws(end) = concat(
     round_corner([jaw_x, notch_hi], [-1, 0], [0, 1], slot_lead_in),
     round_corner([jaw_x, jaw_hi], [0, -1], [-1, 0], corner_round),
     [[u_at(end, jaw_hi), jaw_hi]], [for (p = end) if (p.y > jaw_hi) p]);
-rail_end = rounded_end(rail_finger_out, rail_half_l, base_t);
+rail_end = rounded_end(rail_finger_out, rail_half_l, base_t, finger_top);
 
 rail_half = concat(
     [[slot_w / 2, joint_z]], round_corner([slot_w / 2, base_t], [0, 1], [1, 0], slot_lead_in),
@@ -541,8 +544,8 @@ rail_reliefs = slot_relief > 0 ? with_mirrors([
 // ends stand on the table.
 cross_half = concat(
     [[tab_l / 2, 0], [tab_l / 2, base_t], [cross_notch, base_t], [cross_notch, 0]],
-    rounded_end(cross_finger_out, cross_half_l, 0),
-    round_corner([cross_finger_in, finger_top], [1, 0], [0, -1], finger_lead_in),
+    rounded_end(cross_finger_out, cross_half_l, 0, cross_finger_top),
+    round_corner([cross_finger_in, cross_finger_top], [1, 0], [0, -1], finger_lead_in),
     [[cross_finger_in, wing_z]],
     round_corner([cross_slot_out, wing_z], [1, 0], [0, -1], slot_lead_in),
     [[cross_slot_out, joint_z], [cross_slot_in, joint_z]],
@@ -623,14 +626,14 @@ assert(joint_z - base_t >= part_t && joint_z - base_t > slot_lead_in,
 assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
 assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
 assert(cross_finger_in > cross_slot_out + slot_lead_in, "Cross finger runs into the Rail slot");
-assert(slot_lead_in > 0 && finger_lead_in > 0 && finger_lead_in < min(finger_w, finger_h),
+assert(slot_lead_in > 0 && finger_lead_in > 0 && finger_lead_in < min(finger_w, finger_h, cross_finger_h),
        "Lead-ins must be positive, and the finger Lead-in smaller than the finger");
 assert(corner_round > 0 && end_round > 0, "corner_round and end_round must be positive");
 assert(corner_round <= wing_z - support_z, "corner_round is taller than the Rail's web step");
-for (e = [[rail_finger_out, rail_half_l, base_t], [cross_finger_out, cross_half_l, 0]])
+for (e = [[rail_finger_out, rail_half_l, base_t, finger_top], [cross_finger_out, cross_half_l, 0, cross_finger_top]])
     let (ctrl = [e[0] + gusset_ctrl_dx, support_z])
     assert(end_round + round_cut([0, -1], ctrl - [e[1], gusset_end_h], corner_round) <= gusset_end_h - e[2]
-           && finger_lead_in + round_cut(ctrl - [e[0], finger_top], [-1, 0], corner_round) <= finger_w,
+           && finger_lead_in + round_cut(ctrl - [e[0], e[3]], [-1, 0], corner_round) <= finger_w,
            "The roundings at a Part's end or finger top overlap: lower corner_round or end_round");
 assert(cross_slot_in - post_w > 0, "Locating posts cross the centre line");
 assert(rail_finger_out + gusset_ctrl_dx < rail_half_l && cross_finger_out + gusset_ctrl_dx < cross_half_l,
@@ -667,20 +670,20 @@ assert(label_depth > 0 && label_depth <= base_t / 2, "label_depth must be positi
 assert(label_x - label_w / 2 >= slot_w / 2 + slot_relief + label_clear, "A Base Label runs into the Cross slot: shorten its text or lower label_size");
 assert(label_h / 2 + label_clear <= rail_y - part_t / 2, "A Base Label reaches under a Rail: lower label_size");
 assert(label_x + label_w / 2 + label_clear <= rail_half_l, "A Base Label runs off the end of the Base");
-// The finger Labels: [name, centre, lowest v of the finger's inner face, holes].
+// The finger Labels: [name, centre, lowest v of the finger's inner face, holes, finger top].
 function rect_dist(c, half, p) = norm([max(abs(p.x - c.x) - half.x, 0), max(abs(p.y - c.y) - half.y, 0)]);
 function finger_label_check(f) =
     let (c = f[1], half = [finger_label_box.y, finger_label_box.x] / 2)
     assert(finger_label_inset >= label_clear, "finger_label_inset leaves less than label_clear beside a finger Label")
-    assert(c.y + half.y + label_clear <= finger_top - finger_lead_in,
+    assert(c.y + half.y + label_clear <= f[4] - finger_lead_in,
            str("The ", f[0], " finger Label runs into the finger's Lead-in: shorten design_label"))
     assert(c.y - half.y - label_clear >= f[2],
            str("The ", f[0], " finger Label runs below the finger: shorten design_label"))
     assert(len([for (h = f[3]) if (rect_dist(c, half, h) - h[2] < label_clear) 1]) == 0,
            str("The ", f[0], " finger Label runs into a hole or Corner Relief"))
     true;
-finger_label_checks = [for (f = [["Rail", rail_label_at, support_z, concat(rail_reliefs, rail_holes)],
-                                 ["Cross", cross_label_at, wing_z, concat(cross_reliefs, cross_holes)]])
+finger_label_checks = [for (f = [["Rail", rail_label_at, support_z, concat(rail_reliefs, rail_holes), finger_top],
+                                 ["Cross", cross_label_at, wing_z, concat(cross_reliefs, cross_holes), cross_finger_top]])
     finger_label_check(f)];
 
 assert(tab_l / 2 <= rail_y - part_t / 2, "Cross tab reaches past the Rails' inner faces");
@@ -755,11 +758,11 @@ assert(test_face_band >= wing_z - joint_z + hole_margin, "test_face_band leaves 
 // Where each Part sits across the Layout (y): Rail, then Cross, then Base,
 // then Fork.
 layout_cross_y = finger_top + layout_spacing;
-layout_base_y = 2 * layout_cross_y + base_half_w;
+layout_base_y = layout_cross_y + cross_finger_top + layout_spacing + base_half_w;
 layout_fork_y = layout_base_y + base_half_w + layout_spacing + fork_half_w;
 layout_size = [2 * max(rail_half_l, cross_half_l), layout_fork_y + fork_half_w];
 // Each Part fits the bed; the Layout may not, and the slicer spreads it over Plates.
-assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && finger_top <= bed
+assert(2 * rail_half_l <= bed && 2 * cross_half_l <= bed && max(finger_top, cross_finger_top) <= bed
        && fork_out - fork_tine_end <= bed && 2 * fork_half_w <= bed, "A Part does not fit the bed");
 
 // ---- Report ----
