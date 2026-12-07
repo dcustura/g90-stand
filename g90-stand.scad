@@ -110,8 +110,8 @@ handle_gap = 1;
 channel_gap = 1;
 // Rail centre plane, inset from the long edge of the rear panel
 rail_inset = 4.5;
-// Height where the halving joints meet: Cross below, Rail above
-joint_z = 35;
+// Least material each Part keeps beside a halving slot: the Rail above its slot, the Cross below its slots
+joint_min_web = 12;
 // Rail finger height above the support level
 finger_h = 45;
 // Cross finger height above the support level: taller, so the Cross holds the wide faces over more of their height
@@ -232,8 +232,6 @@ test_joint_len = 40;
 test_grip_from = 50;
 // Height of the Rail and Cross pieces in the Base Snap Test Piece, above the top of the Snap slots
 test_base_h = 5;
-// How far below the web the face Fit Test Piece reaches; it must stay stiff, so the Fit it shows is real
-test_face_band = 15;
 
 /* [Hidden] */
 test_pieces = ["joint", "fork", "face_fit", "base_snap"];
@@ -274,6 +272,11 @@ cross_finger_top = support_z + cross_finger_h;
 wing_z = panel_z - wing_gap;
 // Top of the Cross centre, under the sockets
 cross_centre_z = panel_z - socket_depth - wing_gap;
+// Height where the halving joints meet, Cross below and Rail above: halfway
+// up the height they share, from the Base to the web, so each Part keeps half.
+joint_z = (base_t + wing_z) / 2;
+// The face Fit Test Piece reaches hole_margin below the Cross's Rail slots.
+test_face_band = wing_z - joint_z + hole_margin;
 // Rail fingers grip the outside faces of the handles; the Lip, where the web
 // steps down to the handle pocket, grips their inside faces.
 rail_finger_in = body_w / 2 + handle_w + finger_fit;
@@ -621,9 +624,10 @@ base_reliefs = slot_relief > 0 ? [for (s = base_slots, cx = [-1, 1], cy = [-1, 1
 // ---- Design rules ----
 
 assert(joint_fit >= 0 && finger_fit >= 0 && face_fit >= 0, "joint_fit, finger_fit and face_fit must not be negative");
-assert(joint_z - base_t >= part_t && joint_z - base_t > slot_lead_in,
-       "joint_z leaves too little Cross below the joint, above the Base");
-assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
+assert(joint_min_web >= part_t, "joint_min_web must be at least part_t");
+assert(joint_z - base_t >= joint_min_web && joint_z - base_t > slot_lead_in,
+       "Less than joint_min_web of Cross below the halving joint, above the Base: the panel is too low");
+assert(wing_z - joint_z >= joint_min_web, "Less than joint_min_web of Rail above the halving joint: the panel is too low");
 assert(cross_centre_z > joint_z, "Cross centre must rise above joint_z");
 assert(cross_finger_in > cross_slot_out + slot_lead_in, "Cross finger runs into the Rail slot");
 assert(slot_lead_in > 0 && finger_lead_in > 0 && finger_lead_in < min(finger_w, finger_h, cross_finger_h),
@@ -752,7 +756,6 @@ assert(fork_strip_w >= 2 * slot_lead_in, "fork_strip_w is too narrow for the rou
 assert(fork_tine_in > body_d / 2 && fork_tine_in > handle_h / 2, "The Tines enter the body or the handles");
 
 // The face Fit Test Piece keeps hole_margin of band below the Rail slots.
-assert(test_face_band >= wing_z - joint_z + hole_margin, "test_face_band leaves the face Fit Test Piece too thin under the Rail slots");
 
 // Print bed.
 // Where each Part sits across the Layout (y): Rail, then Cross, then Base,
@@ -1039,8 +1042,9 @@ module test_fork() {
     translate([rail_half_l - test_grip_from + layout_spacing - fork_tine_end, fork_half_w, 0]) fork();
 }
 
-// The top of the Cross: both fingers, joined by a band test_face_band deep
-// below the web, to slide onto the middle of the radio and check face_fit.
+// The top of the Cross: both fingers, joined by a band below the web that
+// reaches hole_margin past the Rail slots, so it stays stiff and the Fit it
+// shows is real; slide it onto the middle of the radio to check face_fit.
 module test_face_fit()
     translate([0, -(wing_z - test_face_band), 0]) intersection() {
         cross();
