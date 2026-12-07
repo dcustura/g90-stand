@@ -69,7 +69,7 @@ The rounded entrance of a slot or a finger that guides the mating Part or Counte
 _Avoid_: Bevel, entry
 
 **Chamfer**:
-A small 45° bevel along every edge where a Part's flat faces meet its sides, so no edge is sharp and the edge on the bed prints clean. It leaves the Part's outline unchanged through the middle of its thickness, so it never changes a Fit. Not a Lead-in.
+A small 45° bevel along a Part's outline, where its flat faces meet its outer sides, so its outer edges aren't sharp and the edge on the bed prints clean. Holes inside the outline keep sharp edges. It leaves the Part's outline unchanged through the middle of its thickness, so it never changes a Fit. Not a Lead-in.
 _Avoid_: Bevel, edge break, fillet, rounding
 
 **Snap**:

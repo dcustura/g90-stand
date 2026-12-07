@@ -189,7 +189,7 @@ snap_slot_w = 1.2;
 snap_max_strain = 0.03;
 
 /* [Chamfer] */
-// Size of the 45° Chamfer on every edge where a Part's faces meet its sides
+// Size of the 45° Chamfer along each Part's outline, on both faces
 chamfer = 0.6;
 
 /* [Joints and Fit] */
@@ -239,10 +239,6 @@ fork_color = "MediumPurple";
 eps = 0.01;
 // Passed to every extrusion so the preview draws the concave, holed Profiles whole.
 convexity = 20;
-// The Chamfer is built from this many slabs on each face, each inset by its
-// height's share of the bevel: 0.2 mm slabs, one print layer each. More slabs
-// slow every render and print the same.
-chamfer_steps = 3;
 // Chamfers only remove plastic, so the collision check leaves them out.
 $chamfered = true;
 label_font = "Liberation Sans:style=Bold";
@@ -786,25 +782,45 @@ module report() {
 // ---- Parts (modelled flat) ----
 
 // The first child, t thick, less the other children and round holes [u, v, r].
-module part_from(t, holes)
-    chamfered(t) difference() {
-        children(0);
-        if ($children > 1) children([1 : $children - 1]);
-        for (h = holes) translate([h.x, h.y]) circle(h[2]);
+// The first child, t thick, less the other children and round holes [u, v, r],
+// with a Chamfer along each edge of the outline P on both faces.
+module part_from(t, holes, P)
+    difference() {
+        linear_extrude(t, convexity = convexity)
+            difference() {
+                children(0);
+                if ($children > 1) children([1 : $children - 1]);
+                for (h = holes) translate([h.x, h.y]) circle(h[2]);
+            }
+        if ($chamfered && chamfer > 0) chamfer_cutters(P, t);
     }
 
-// A 2D profile extruded t thick, with a Chamfer on every edge of both faces:
-// the full profile through the middle, and slabs inset toward each face, each
-// by the bevel's width at its mid-height.
-module chamfered(t)
-    if (chamfer <= 0 || !$chamfered) linear_extrude(t, convexity = convexity) children();
-    else {
-        h = chamfer / chamfer_steps;
-        translate([0, 0, chamfer]) linear_extrude(t - 2 * chamfer, convexity = convexity) children();
-        for (i = [0 : chamfer_steps - 1], z = [i * h, t - (i + 1) * h])
-            translate([0, 0, z]) linear_extrude(h, convexity = convexity)
-                offset(delta = -(chamfer - (i + 0.5) * h)) children();
-    }
+// Twice the signed area of an outline: positive when it runs counter-clockwise.
+function winding(P) = vsum([for (i = [0 : len(P) - 1]) let (a = P[i], b = P[(i + 1) % len(P)]) a.x * b.y - b.x * a.y]);
+
+// The Chamfer, cut off a Part along its outline P: for each edge and face,
+// a wedge with an exact 45° side, the hull of the edge on the side wall,
+// chamfer below the face, and the edge chamfer in across the face. Each
+// wedge ends at its corners in the plane halfway between its edge and the
+// next (the mitre), so neighbouring wedges meet exactly there, at outside and
+// inside corners alike, as a chamfer from CAD would. The wedges overreach by
+// eps outside the Part, so the cut leaves no skin.
+function outward_normals(P, w) = [for (i = [0 : len(P) - 1])
+    let (d = P[(i + 1) % len(P)] - P[i]) w * [d.y, -d.x] / norm(d)];
+// Where the inset of the two edges at vertex i meet, per unit of inset; held
+// to 5 units at the sharpest corners.
+function mitre(N, i) = let (a = N[(i + len(N) - 1) % len(N)], b = N[i]) (a + b) / max(1 + a * b, 0.08);
+module chamfer_cutters(P0, t)
+    let (P = [for (i = [0 : len(P0) - 1]) if (norm(P0[(i + 1) % len(P0)] - P0[i]) > eps / 10) P0[i]],
+         n = len(P), N = outward_normals(P, winding(P) > 0 ? 1 : -1),
+         M = [for (i = [0 : n - 1]) mitre(N, i)], c = chamfer, e = eps)
+    for (i = [0 : n - 1], f = [[t - c - e, t + e], [c + e, -e]])  // [wall end, face side] for each face
+        let (j = (i + 1) % n)
+        hull() polyhedron(points = [for (k = [i, j]) each [
+            concat(P[k] + e * M[k], f[0]),
+            concat(P[k] + e * M[k], f[1]),
+            concat(P[k] - (c + e) * M[k], f[1])]],
+            faces = [[0, 1, 2, 3, 4, 5]]);
 
 // A Label of text at letter height s, centred at [u, v] and turned by angle,
 // sunk into the top face of a Part t thick.
@@ -815,26 +831,27 @@ module label(text, s, at, t, angle = 0)
 
 module rail()
     difference() {
-        part_from(part_t, concat(rail_reliefs, rail_holes)) polygon(rail_outline);
+        part_from(part_t, concat(rail_reliefs, rail_holes), rail_outline) polygon(rail_outline);
         label(design_label, finger_label_size, rail_label_at, part_t, 90);
     }
 module cross()
     difference() {
-        part_from(part_t, concat(cross_reliefs, cross_holes)) polygon(cross_outline);
+        part_from(part_t, concat(cross_reliefs, cross_holes), cross_outline) polygon(cross_outline);
         label(design_label, finger_label_size, cross_label_at, part_t, 90);
     }
 // Modelled in its final place, less the height: the bottom face at z = 0.
 module fork()
     difference() {
-        part_from(part_t, fork_reliefs) fork_profile();
+        part_from(part_t, fork_reliefs, fork_outline) fork_profile();
         label(design_label, finger_label_size, fork_label_at, part_t, 90);
     }
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
 // The Labels are sunk into the top face.
+base_outline = [[-rail_half_l, -base_half_w], [rail_half_l, -base_half_w], [rail_half_l, base_half_w], [-rail_half_l, base_half_w]];
 module base()
     difference() {
-        part_from(base_t, base_reliefs) {
+        part_from(base_t, base_reliefs, base_outline) {
             square([2 * rail_half_l, 2 * base_half_w], center = true);
             for (s = base_slots) translate([s.x, s.y]) square([s[2], s[3]], center = true);
         }
