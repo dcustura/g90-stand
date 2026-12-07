@@ -783,8 +783,9 @@ module report() {
 
 // The first child, t thick, less the other children and round holes [u, v, r].
 // The first child, t thick, less the other children and round holes [u, v, r],
-// with a Chamfer along each edge of the outline P on both faces.
-module part_from(t, holes, P)
+// with a Chamfer along each edge of the outline P on both faces, except in
+// the sharp zones (see chamfer_cutters).
+module part_from(t, holes, P, sharp = [], fold = "x")
     difference() {
         linear_extrude(t, convexity = convexity)
             difference() {
@@ -792,7 +793,7 @@ module part_from(t, holes, P)
                 if ($children > 1) children([1 : $children - 1]);
                 for (h = holes) translate([h.x, h.y]) circle(h[2]);
             }
-        if ($chamfered && chamfer > 0) chamfer_cutters(P, t);
+        if ($chamfered && chamfer > 0) chamfer_cutters(P, t, sharp, fold);
     }
 
 // Twice the signed area of an outline: positive when it runs counter-clockwise.
@@ -805,17 +806,25 @@ function winding(P) = vsum([for (i = [0 : len(P) - 1]) let (a = P[i], b = P[(i +
 // next (the mitre), so neighbouring wedges meet exactly there, at outside and
 // inside corners alike, as a chamfer from CAD would. The wedges overreach by
 // eps outside the Part, so the cut leaves no skin.
+// Tabs and slots stay sharp, so they bear and grip over the full thickness:
+// an edge whose middle lies in one of the sharp zones [u0, u1, v0, v1] gets
+// no wedge. The outlines are symmetric, so the zones are given for one side:
+// fold "x" measures u as |x|, fold "y" measures v as |y|.
+function in_zone(m, zones, fold) =
+    let (q = fold == "x" ? [abs(m.x), m.y] : [m.x, abs(m.y)])
+    len([for (z = zones) if (q.x >= z[0] && q.x <= z[1] && q.y >= z[2] && q.y <= z[3]) 1]) > 0;
 function outward_normals(P, w) = [for (i = [0 : len(P) - 1])
     let (d = P[(i + 1) % len(P)] - P[i]) w * [d.y, -d.x] / norm(d)];
 // Where the inset of the two edges at vertex i meet, per unit of inset; held
 // to 5 units at the sharpest corners.
 function mitre(N, i) = let (a = N[(i + len(N) - 1) % len(N)], b = N[i]) (a + b) / max(1 + a * b, 0.08);
-module chamfer_cutters(P0, t)
+module chamfer_cutters(P0, t, sharp, fold)
     let (P = [for (i = [0 : len(P0) - 1]) if (norm(P0[(i + 1) % len(P0)] - P0[i]) > eps / 10) P0[i]],
          n = len(P), N = outward_normals(P, winding(P) > 0 ? 1 : -1),
          M = [for (i = [0 : n - 1]) mitre(N, i)], c = chamfer, e = eps)
     for (i = [0 : n - 1], f = [[t - c - e, t + e], [c + e, -e]])  // [wall end, face side] for each face
         let (j = (i + 1) % n)
+        if (!in_zone((P[i] + P[j]) / 2, sharp, fold))
         hull() polyhedron(points = [for (k = [i, j]) each [
             concat(P[k] + e * M[k], f[0]),
             concat(P[k] + e * M[k], f[1]),
@@ -831,23 +840,40 @@ module label(text, s, at, t, angle = 0)
 
 module rail()
     difference() {
-        part_from(part_t, concat(rail_reliefs, rail_holes), rail_outline) polygon(rail_outline);
+        part_from(part_t, concat(rail_reliefs, rail_holes), rail_outline, rail_sharp) polygon(rail_outline);
         label(design_label, finger_label_size, rail_label_at, part_t, 90);
     }
 module cross()
     difference() {
-        part_from(part_t, concat(cross_reliefs, cross_holes), cross_outline) polygon(cross_outline);
+        part_from(part_t, concat(cross_reliefs, cross_holes), cross_outline, cross_sharp) polygon(cross_outline);
         label(design_label, finger_label_size, cross_label_at, part_t, 90);
     }
 // Modelled in its final place, less the height: the bottom face at z = 0.
 module fork()
     difference() {
-        part_from(part_t, fork_reliefs, fork_outline) fork_profile();
+        part_from(part_t, fork_reliefs, fork_outline, fork_sharp, "y") fork_profile();
         label(design_label, finger_label_size, fork_label_at, part_t, 90);
     }
 
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
 // The Labels are sunk into the top face.
+// The sharp zones, where tabs and slots keep square edges (see
+// chamfer_cutters), each Lead-in at their mouths included. The Rail: its
+// halving slot, its Snap tabs with the slots beside them, the handle pocket
+// from the Lip's rounded top to the finger's inner face, and the Fork notch.
+rail_sharp = [
+    [0, slot_w / 2 + slot_lead_in + eps, -eps, joint_z + eps],
+    [rail_tab_x - tab_l / 2 - snap_slot_w - eps, rail_tab_x + tab_l / 2 + snap_slot_w + eps, -eps, snap_prong_l + eps],
+    [lip_x - corner_round - eps, rail_finger_in + eps, support_z - eps, finger_top - finger_lead_in],
+    [rail_finger_out - eps, jaw_x + eps, notch_lo - slot_lead_in - eps, notch_hi + slot_lead_in + eps]];
+// The Cross: its halving slots, and its tab with the notch over the Base.
+cross_sharp = [
+    [cross_slot_in - slot_lead_in - eps, cross_slot_out + slot_lead_in + eps, joint_z - eps, wing_z + eps],
+    [0, cross_notch + eps, -eps, base_t + eps]];
+// The Fork: the arms' inner edges and the bridge's straight edge, which pass
+// the Rail fingers like a slot.
+fork_sharp = [[fork_in - eps, fork_slot_end + eps, fork_arch.y - eps, fork_arm_in + slot_lead_in + eps]];
+
 base_outline = [[-rail_half_l, -base_half_w], [rail_half_l, -base_half_w], [rail_half_l, base_half_w], [-rail_half_l, base_half_w]];
 module base()
     difference() {
