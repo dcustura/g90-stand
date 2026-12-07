@@ -66,7 +66,11 @@ _Avoid_: Dog-bone, relief hole, notch
 
 **Lead-in**:
 The rounded entrance of a slot or a finger that guides the mating Part or Counterpart into place.
-_Avoid_: Chamfer, bevel, entry
+_Avoid_: Bevel, entry
+
+**Chamfer**:
+A small 45° bevel along every edge where a Part's flat faces meet its sides, so no edge is sharp and the edge on the bed prints clean. It leaves the Part's outline unchanged through the middle of its thickness, so it never changes a Fit. Not a Lead-in.
+_Avoid_: Bevel, edge break, fillet, rounding
 
 **Snap**:
 A joint where one Part flexes past a catch on another and springs back, holding the two together until deliberately released. Its interference is set separately from Fit.

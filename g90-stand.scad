@@ -188,6 +188,10 @@ snap_slot_w = 1.2;
 // Highest bending strain the prongs may reach as the barbs pass the ledge; about 0.03 for PETG
 snap_max_strain = 0.03;
 
+/* [Chamfer] */
+// Size of the 45° Chamfer on every edge where a Part's faces meet its sides
+chamfer = 0.6;
+
 /* [Joints and Fit] */
 part_t = 5;
 // Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
@@ -235,6 +239,12 @@ fork_color = "MediumPurple";
 eps = 0.01;
 // Passed to every extrusion so the preview draws the concave, holed Profiles whole.
 convexity = 20;
+// The Chamfer is built from this many slabs on each face, each inset by its
+// height's share of the bevel: 0.2 mm slabs, one print layer each. More slabs
+// slow every render and print the same.
+chamfer_steps = 3;
+// Chamfers only remove plastic, so the collision check leaves them out.
+$chamfered = true;
 label_font = "Liberation Sans:style=Bold";
 // Space between a finger Label and the sides of its finger
 finger_label_inset = 2.5;
@@ -644,6 +654,7 @@ assert(snap_strain <= snap_max_strain,
 assert(snap_prong_l > base_t && snap_prong_l + hole_margin <= support_z,
        "snap_prong_l must clear the Base and leave hole_margin below the pocket floor");
 // The Label.
+assert(chamfer >= 0 && 3 * chamfer <= min(part_t, base_t), "chamfer must be between 0 and a third of the thinnest Part");
 assert(label_depth > 0 && label_depth <= base_t / 2, "label_depth must be positive and at most half of base_t");
 assert(label_x - label_w / 2 >= slot_w / 2 + slot_relief + label_clear, "A Base Label runs into the Cross slot: shorten its text or lower label_size");
 assert(label_h / 2 + label_clear <= rail_y - part_t / 2, "A Base Label reaches under a Rail: lower label_size");
@@ -776,12 +787,24 @@ module report() {
 
 // The first child, t thick, less the other children and round holes [u, v, r].
 module part_from(t, holes)
-    linear_extrude(t, convexity = convexity)
-        difference() {
-            children(0);
-            if ($children > 1) children([1 : $children - 1]);
-            for (h = holes) translate([h.x, h.y]) circle(h[2]);
-        }
+    chamfered(t) difference() {
+        children(0);
+        if ($children > 1) children([1 : $children - 1]);
+        for (h = holes) translate([h.x, h.y]) circle(h[2]);
+    }
+
+// A 2D profile extruded t thick, with a Chamfer on every edge of both faces:
+// the full profile through the middle, and slabs inset toward each face, each
+// by the bevel's width at its mid-height.
+module chamfered(t)
+    if (chamfer <= 0 || !$chamfered) linear_extrude(t, convexity = convexity) children();
+    else {
+        h = chamfer / chamfer_steps;
+        translate([0, 0, chamfer]) linear_extrude(t - 2 * chamfer, convexity = convexity) children();
+        for (i = [0 : chamfer_steps - 1], z = [i * h, t - (i + 1) * h])
+            translate([0, 0, z]) linear_extrude(h, convexity = convexity)
+                offset(delta = -(chamfer - (i + 0.5) * h)) children();
+    }
 
 // A Label of text at letter height s, centred at [u, v] and turned by angle,
 // sunk into the top face of a Part t thick.
@@ -913,6 +936,7 @@ module check_part(i)
 // Everything that overlaps; must be empty: a Part and a Counterpart or
 // Keep-out Zone, two Parts, or a Fork's path out and anything but the Forks.
 module collisions() {
+    $chamfered = false;
     intersection() { stand(); obstacles(); }
     for (i = [0 : stand_parts - 2], j = [i + 1 : stand_parts - 1])
         intersection() { check_part(i); check_part(j); }
