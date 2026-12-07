@@ -9,7 +9,7 @@ Four flat Parts slot and snap together, with no tools or fasteners:
 - **Rail** (print 2): carries the handle ends. Each handle end sits in a pocket between the Lip (the Rail's web, carried out to the handle) and the finger, so it can't slide off either way.
 - **Cross** (print 1): crosses both Rails and grips the wide faces of the body. Its ends step down past the Base and stand on the table as feet.
 - **Base** (print 1): a 3 mm strip under the channel. The Rails' tabs snap into its slots, so the stand lifts as one piece; the Cross's tab drops into its centre slot and is trapped there by the Rails.
-- **Fork** (print 2): lies flat at each end, level with the rear panel. Its two Tines run inward along the radio's wide faces, so the radio's rear end can't twist or tip across them. Slots in its block pass the Rail fingers, and its bridge sits in a notch between two jaws on each Rail. Its grip sticks out past the Rail ends. It is held by friction only.
+- **Fork** (print 2): lies flat at each end, level with the rear panel. Its two Tines run inward along the radio's wide faces, so the radio's rear end can't twist or tip across them. Slots in its block pass the Rail fingers, and its bridge sits in a notch between two jaws on each Rail. Its outer end, the grip, sticks out past the jaws, flush with the Rail feet (`fork_grip` lengthens it). It is held by friction only.
 
 Every Part has `G90` sunk into it (up one finger of the Rail and of the Cross, on the Base and on the Fork's grip), so it can't be mixed up with a stand for another radio; `design_label` sets the text. The Base also says `TOP` on its top face.
 

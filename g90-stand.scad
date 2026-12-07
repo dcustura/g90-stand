@@ -16,8 +16,8 @@
 //                    inward along the radio's wide faces and stop it twisting
 //                    or tipping across them. Slots in its block pass the Rail
 //                    fingers; past them, its bridge sits in a horizontal notch
-//                    in each Rail, between two jaws. Its grip sticks out past
-//                    the Rail ends. It is held by friction only.
+//                    in each Rail, between two jaws. Its outer end, the grip,
+//                    sticks out past the jaws. It is held by friction only.
 // Every Part carries a Label naming the radio, so it can't be mixed up with
 // a stand for another radio: on the Base beside TOP, up one finger of the
 // Rail and of the Cross, and on the Fork's grip.
@@ -138,11 +138,11 @@ wing_gap = 9;
 
 /* [Fork] */
 // Width of each Tine (y)
-fork_tine_w = 6;
+fork_tine_w = 12;
 // Where the Tines stop, short of the Cross (x)
 fork_tine_end = 20;
-// How far the grip sticks out past the Rail ends
-fork_grip = 15;
+// How far the Fork sticks out past the Rail ends; at 0 it is flush with their feet, and still sticks out past the jaws
+fork_grip = 0;
 // Length of the notch in each Rail that the Fork's bridge sits in, from the finger outward
 fork_notch_l = 15;
 // Thickness of the Rail jaws above and below the notch
@@ -544,8 +544,9 @@ module fork_profile()
 // Corner Reliefs at the closed ends of the Fork slots.
 fork_reliefs = slot_relief > 0 ? [for (s = [-1, 1], e = [-1, 1])
     [fork_slot_end - relief_in, s * rail_y + e * (slot_w / 2 - relief_in), slot_relief]] : [];
-// The Fork's Label runs across the grip, centred on it.
-fork_label_at = [(rail_half_l + fork_out) / 2, 0];
+// The Fork's Label runs across its outer end, centred between the jaws and
+// the end.
+fork_label_at = [(jaw_x + fork_out) / 2, 0];
 
 // Corner Reliefs at the closed ends of the halving slots, which take the
 // Rails from above.
@@ -674,7 +675,7 @@ assert(wing_gap > ground_h || abs(ground_y) + ground_d / 2 <= rail_y - part_t / 
        "The grounding knob hangs into a Rail web: raise wing_gap past ground_h");
 
 // The Fork and the notch it sits in.
-assert(fork_notch_l > 0 && fork_grip > 0, "fork_notch_l and fork_grip must be positive");
+assert(fork_notch_l > 0 && fork_grip >= 0, "fork_notch_l must be positive, fork_grip not negative");
 assert(fork_tine_w > 2 * slot_lead_in, "fork_tine_w must be more than twice slot_lead_in, or the rounding wipes out the Tines");
 assert(fork_tine_end >= part_t / 2 + finger_fit, "The Tines reach the Cross fingers: raise fork_tine_end");
 assert(fork_tine_end + 2 * slot_lead_in <= fork_in, "The Tines are too short: lower fork_tine_end");
@@ -683,11 +684,10 @@ assert(fork_jaw >= hole_margin && fork_jaw >= corner_round + slot_lead_in,
 assert(jaw_lo - corner_round >= gusset_end_h + corner_round && jaw_hi + corner_round <= finger_top - corner_round,
        "The jaws run into the rounded corners at the Rail's end or finger top");
 assert(jaw_x - corner_round >= u_at(rail_end, jaw_lo), "The lower jaw does not stand out of the gusset: lengthen fork_notch_l");
-assert(jaw_x + hole_margin <= fork_out, "The grip does not stick out past the jaws: lengthen fork_grip");
-assert(fork_slot_end + slot_relief + hole_margin <= fork_out - fork_grip,
-       "Too little bridge between the Fork's slots and its grip");
-assert(fork_grip >= label_size + 2 * label_clear && label_box(design_label, label_size).x + 2 * label_clear <= 2 * fork_half_w,
-       "The Fork's Label does not fit the grip: lower label_size or lengthen fork_grip");
+assert(fork_slot_end + slot_relief + hole_margin <= jaw_x,
+       "Too little bridge between the Fork's slots and the notch mouth: lengthen fork_notch_l");
+assert(fork_out - jaw_x >= label_size + 2 * label_clear && label_box(design_label, label_size).x + 2 * label_clear <= 2 * fork_half_w,
+       "The Fork's Label does not fit past the jaws: lower label_size or lengthen fork_grip");
 // Body and handles: the Tines stand outside the body's wide faces; the block
 // starts outside the handles.
 assert(fork_tine_in > body_d / 2 && fork_tine_in > handle_h / 2, "The Tines enter the body or the handles");
