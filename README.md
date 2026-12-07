@@ -7,7 +7,7 @@ A flat-pack, 3D-printed stand that holds a Xiegu G90 upright for portable operat
 Four flat Parts slot and snap together, with no tools or fasteners:
 
 - **Rail** (print 2): carries the handle ends. Each handle end sits in a pocket between the Lip (the Rail's web, carried out to the handle) and the finger, so it can't slide off either way.
-- **Cross** (print 1): crosses both Rails and grips the wide faces of the body. Its ends step down past the Base and stand on the table as feet.
+- **Cross** (print 1): crosses both Rails and grips the wide faces of the body closely (`face_fit`), so the radio can't tilt across them. Its wings stay solid around the fingers, so they don't spread under load. Its ends step down past the Base and stand on the table as feet.
 - **Base** (print 1): a 3 mm strip under the channel. The Rails' tabs snap into its slots, so the stand lifts as one piece; the Cross's tab drops into its centre slot and is trapped there by the Rails.
 - **Fork** (print 2): lies flat at each end, level with the rear panel. Its two Tines run inward along the radio's wide faces, so the radio's rear end can't twist or tip across them; they taper from their roots, where they bend most, to save plastic. The Tines join two arms, one outside each Rail finger, and an arched bridge past the fingers joins the arms and sits in a notch between two jaws on each Rail. Its outer end, the grip, sticks out past the jaws, flush with the Rail feet (`fork_grip` lengthens it). It is held by friction only.
 
@@ -27,6 +27,7 @@ Print the Test Pieces first:
 
 - `joint`: push the two pieces together to check `joint_fit`.
 - `fork`: one Rail end and a whole Fork. Hold the Rail end against a real handle end to check `finger_fit`, the pocket between the Lip and the finger, and that the 7 mm `G90` on the finger reads clearly. Slide the Fork's arm past the finger and its bridge into the notch to check `joint_fit`, then slide the Tines along the radio's wide faces: they must pass the handle and stay clear of the rubber feet.
+- `face_fit`: the top of the Cross with both fingers. Slide it onto the middle of the radio: it should go on by hand without play. Tune `face_fit` if it is too tight or the radio rocks in it; the Fork's Tines use the same Fit.
 - `base_snap`: push the Rail tab into its Base piece until it clicks, then pull it out again; tune `snap_bite` and `snap_hold_angle` if it is too loose or too stiff. Push the Cross tab into the other Base piece to check `joint_fit`, and that the Cross notch clears the Base edge.
 
 ## Measurements

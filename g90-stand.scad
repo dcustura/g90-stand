@@ -51,7 +51,7 @@
 
 /* [Selection] */
 // What to render: the Assembly for review, the Layout for export, one Part, a Test Piece, or the collision check (must render empty).
-part = "assembly"; // [assembly, layout, rail, cross, base, fork, test_joint, test_fork, test_base_snap, collisions]
+part = "assembly"; // [assembly, layout, rail, cross, base, fork, test_joint, test_fork, test_face_fit, test_base_snap, collisions]
 // Cut the Assembly through the cable channel (keeps y >= 0)
 section = false;
 
@@ -109,7 +109,7 @@ channel_gap = 1;
 // Rail centre plane, inset from the long edge of the rear panel
 rail_inset = 4.5;
 // Height where the halving joints meet: Cross below, Rail above
-joint_z = 20;
+joint_z = 35;
 // Finger height above the support level
 finger_h = 45;
 // Finger width
@@ -194,8 +194,10 @@ snap_max_strain = 0.03;
 part_t = 5;
 // Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
 joint_fit = 0.35;
-// Gap per side between the fingers and the body or handles
+// Gap per side between the Rail fingers or Lips and the handles
 finger_fit = 0.75;
+// Gap per side between the Cross fingers or the Fork's Tines and the radio's wide faces; small, so the radio can't tilt across them
+face_fit = 0.2;
 // Radius of the rounded Lead-ins at the halving slot mouths; generous, as printed outside corners bulge
 slot_lead_in = 2;
 
@@ -222,9 +224,11 @@ test_joint_len = 40;
 test_grip_from = 50;
 // Height of the Rail and Cross pieces in the Base Snap Test Piece, above the top of the Snap slots
 test_base_h = 5;
+// How far below the web the face Fit Test Piece reaches; it must stay stiff, so the Fit it shows is real
+test_face_band = 15;
 
 /* [Hidden] */
-test_pieces = ["joint", "fork", "base_snap"];
+test_pieces = ["joint", "fork", "face_fit", "base_snap"];
 // Each Part's colour, the same in the Assembly and the Layout.
 rail_color = "SteelBlue";
 cross_color = "Orange";
@@ -264,8 +268,8 @@ cross_centre_z = panel_z - socket_depth - wing_gap;
 rail_finger_in = body_w / 2 + handle_w + finger_fit;
 rail_finger_out = rail_finger_in + finger_w;
 lip_x = body_w / 2 - finger_fit;
-// Cross fingers grip the middle of the body's wide faces.
-cross_finger_in = body_d / 2 + finger_fit;
+// Cross fingers grip the middle of the body's wide faces, with face_fit.
+cross_finger_in = body_d / 2 + face_fit;
 cross_finger_out = cross_finger_in + finger_w;
 // The Cross slot that takes the Rail at y = +rail_y
 cross_slot_in = rail_y - slot_w / 2;
@@ -273,7 +277,7 @@ cross_slot_out = rail_y + slot_w / 2;
 // The Fork, flat in its final place at the +x end (the other is turned
 // 180° about z). Its Tines grip the body's wide faces like the Cross fingers.
 fork_z = panel_z;
-fork_tine_in = body_d / 2 + finger_fit;
+fork_tine_in = body_d / 2 + face_fit;
 fork_half_w = fork_tine_in + fork_tine_w;
 // Each arm runs along the outer side of a Rail finger, from flush with the
 // finger's inner face; the bridge joins the arms just past the fingers.
@@ -459,8 +463,9 @@ function hole_grid(H, obstacles) =
                                             [for (o = obstacles) norm(p - [o.x, o.y]) - o[2]])))
                         if (d >= need) [p.x, p.y, d]];
 
-function hole_candidates(grid, r) =
-    [for (g = grid) if (g.x >= r + hole_margin / 2 && g[2] >= r + hole_margin) [g.x, g.y]];
+// Holes stay at least min_u from the centre line, measured to their edges.
+function hole_candidates(grid, r, min_u) =
+    [for (g = grid) if (g.x >= r + hole_margin / 2 && g.x - r >= min_u && g[2] >= r + hole_margin) [g.x, g.y]];
 
 function hole_clear(p, r, holes) =
     len([for (h = holes) if (norm(p - [h.x, h.y]) < r + h[2] + hole_margin) 1]) == 0;
@@ -469,9 +474,9 @@ function pick_holes(c, r, i = 0, holes = []) =
     i >= len(c) ? holes
     : pick_holes(c, r, i + 1, hole_clear(c[i], r, holes) ? concat(holes, [[c[i].x, c[i].y, r]]) : holes);
 
-function place_holes(grid, i = 0, holes = []) =
+function place_holes(grid, min_u = 0, i = 0, holes = []) =
     i >= len(hole_radii) ? holes
-    : place_holes(grid, i + 1, pick_holes(hole_candidates(grid, hole_radii[i]), hole_radii[i], 0, holes));
+    : place_holes(grid, min_u, i + 1, pick_holes(hole_candidates(grid, hole_radii[i], min_u), hole_radii[i], 0, holes));
 
 function with_mirrors(holes) = concat(holes, [for (h = holes) [-h.x, h.y, h[2]]]);
 
@@ -578,7 +583,10 @@ cross_reliefs = slot_relief > 0 ? with_mirrors([
     [cross_slot_out - relief_in, joint_z + relief_in, slot_relief]]) : [];
 
 rail_holes = with_mirrors(place_holes(hole_grid(right_half(rail_half), rail_reliefs)));
-cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), cross_reliefs)));
+// The Cross keeps no hole inside its fingers' outer faces: each wing (finger
+// and gusset) joins the centre only through the neck below the Rail slot,
+// and a hole there lets the wing swing outward as the radio tilts.
+cross_holes = with_mirrors(place_holes(hole_grid(right_half(cross_half), cross_reliefs), cross_finger_out));
 
 // The Base, flat in its final place: [x, y, length along x, width along y]
 // for each slot. One per Rail tab, and the Cross tab at the centre.
@@ -591,7 +599,7 @@ base_reliefs = slot_relief > 0 ? [for (s = base_slots, cx = [-1, 1], cy = [-1, 1
 
 // ---- Design rules ----
 
-assert(joint_fit >= 0 && finger_fit >= 0, "joint_fit and finger_fit must not be negative");
+assert(joint_fit >= 0 && finger_fit >= 0 && face_fit >= 0, "joint_fit, finger_fit and face_fit must not be negative");
 assert(joint_z - base_t >= part_t && joint_z - base_t > slot_lead_in,
        "joint_z leaves too little Cross below the joint, above the Base");
 assert(wing_z - joint_z >= part_t, "Too little Rail above the joint: the panel is too low for joint_z");
@@ -720,6 +728,9 @@ assert(fork_bridge_w >= finger_label_size + 2 * label_clear && fork_label_y < fo
 // Body and handles: the Tines stand outside the body's wide faces; the block
 // starts outside the handles.
 assert(fork_tine_in > body_d / 2 && fork_tine_in > handle_h / 2, "The Tines enter the body or the handles");
+
+// The face Fit Test Piece keeps hole_margin of band below the Rail slots.
+assert(test_face_band >= wing_z - joint_z + hole_margin, "test_face_band leaves the face Fit Test Piece too thin under the Rail slots");
 
 // Print bed.
 // Where each Part sits across the Layout (y): Rail, then Cross, then Base,
@@ -943,6 +954,14 @@ module test_fork() {
     translate([rail_half_l - test_grip_from + layout_spacing - fork_tine_end, fork_half_w, 0]) fork();
 }
 
+// The top of the Cross: both fingers, joined by a band test_face_band deep
+// below the web, to slide onto the middle of the radio and check face_fit.
+module test_face_fit()
+    translate([0, -(wing_z - test_face_band), 0]) intersection() {
+        cross();
+        translate([-cross_finger_out, wing_z - test_face_band, -1]) cube([2 * cross_finger_out, 1000, 1000]);
+    }
+
 // The Snap and the Cross tab in their Base slots: a Rail end around one tab and the Cross
 // centre around its tab and one side of its notch (top row), and the Base
 // around both slots of one Rail end and around the Cross slot (bottom row).
@@ -970,6 +989,7 @@ else if (part == "base") base();
 else if (part == "fork") fork();
 else if (part == "test_joint") test_joint();
 else if (part == "test_fork") test_fork();
+else if (part == "test_face_fit") test_face_fit();
 else if (part == "test_base_snap") test_base_snap();
 else if (part == "collisions") collisions();
 else assert(false, str("Unknown part: ", part));
