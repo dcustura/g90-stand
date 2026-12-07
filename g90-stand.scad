@@ -127,8 +127,6 @@ end_round = 1.5;
 
 /* [Rail] */
 rail_half_l = 105;
-// Radius of the relief notch at the inside corner of each finger root
-finger_relief = 1.5;
 
 /* [Cross] */
 cross_half_l = 100;
@@ -195,7 +193,7 @@ part_t = 5;
 // Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
 joint_fit = 0.35;
 // Gap per side between the Rail fingers or Lips and the handles
-finger_fit = 0.75;
+finger_fit = 0.3;
 // Gap per side between the Cross fingers or the Fork's Tines and the radio's wide faces; small, so the radio can't tilt across them
 face_fit = 0.2;
 // Radius of the rounded Lead-ins at the halving slot mouths; generous, as printed outside corners bulge
@@ -520,12 +518,13 @@ rail_half = concat(
     [[0, wing_z]]);
 rail_outline = mirrored(rail_half);
 
-// The finger root, and the Corner Reliefs at the closed end of the halving
-// slot, which takes the Cross from below, and of the Fork notch.
-rail_reliefs = with_mirrors(concat([[rail_finger_in, support_z, finger_relief]],
-    slot_relief > 0 ? [[slot_w / 2 - relief_in, joint_z - relief_in, slot_relief],
-                       [rail_finger_out + relief_in, notch_lo + relief_in, slot_relief],
-                       [rail_finger_out + relief_in, notch_hi - relief_in, slot_relief]] : []));
+// The Corner Reliefs at the closed end of the halving slot, which takes the
+// Cross from below, and of the Fork notch. The handle pockets have none: the
+// handle ends stand on the whole pocket floor.
+rail_reliefs = slot_relief > 0 ? with_mirrors([
+    [slot_w / 2 - relief_in, joint_z - relief_in, slot_relief],
+    [rail_finger_out + relief_in, notch_lo + relief_in, slot_relief],
+    [rail_finger_out + relief_in, notch_hi - relief_in, slot_relief]]) : [];
 
 // The Cross straddles the Base, with one tab down into it at the centre; its
 // ends stand on the table.
@@ -660,7 +659,7 @@ function finger_label_check(f) =
     assert(len([for (h = f[3]) if (rect_dist(c, half, h) - h[2] < label_clear) 1]) == 0,
            str("The ", f[0], " finger Label runs into a hole or Corner Relief"))
     true;
-finger_label_checks = [for (f = [["Rail", rail_label_at, support_z + finger_relief, concat(rail_reliefs, rail_holes)],
+finger_label_checks = [for (f = [["Rail", rail_label_at, support_z, concat(rail_reliefs, rail_holes)],
                                  ["Cross", cross_label_at, wing_z, concat(cross_reliefs, cross_holes)]])
     finger_label_check(f)];
 
