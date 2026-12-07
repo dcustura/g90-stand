@@ -858,17 +858,20 @@ module fork()
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
 // The Labels are sunk into the top face.
 // The sharp zones, where tabs and slots keep square edges (see
-// chamfer_cutters), each Lead-in at their mouths included. The Rail: its
-// halving slot, its Snap tabs with the slots beside them, the handle pocket
-// from the Lip's rounded top to the finger's inner face, and the Fork notch.
+// chamfer_cutters). The halving slots keep only their straight walls and
+// closed ends sharp; the Lead-ins at their mouths are chamfered, so no edge
+// there is sharp. Elsewhere each Lead-in at a mouth stays sharp too. The
+// Rail: its halving slot, its Snap tabs with the slots beside them, the
+// handle pocket from the Lip's rounded top to the finger's inner face, and
+// the Fork notch.
 rail_sharp = [
-    [0, slot_w / 2 + slot_lead_in + eps, -eps, joint_z + eps],
+    [0, slot_w / 2 + eps, base_t + slot_lead_in - eps, joint_z + eps],
     [rail_tab_x - tab_l / 2 - snap_slot_w - eps, rail_tab_x + tab_l / 2 + snap_slot_w + eps, -eps, snap_prong_l + eps],
     [lip_x - corner_round - eps, rail_finger_in + eps, support_z - eps, finger_top - finger_lead_in],
     [rail_finger_out - eps, jaw_x + eps, notch_lo - slot_lead_in - eps, notch_hi + slot_lead_in + eps]];
 // The Cross: its halving slots, and its tab with the notch over the Base.
 cross_sharp = [
-    [cross_slot_in - slot_lead_in - eps, cross_slot_out + slot_lead_in + eps, joint_z - eps, wing_z + eps],
+    [cross_slot_in - eps, cross_slot_out + eps, joint_z - eps, wing_z - slot_lead_in + eps],
     [0, cross_notch + eps, -eps, base_t + eps]];
 // The Fork: the arms' inner edges and the bridge's straight edge, which pass
 // the Rail fingers like a slot.
