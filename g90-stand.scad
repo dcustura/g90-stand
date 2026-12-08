@@ -878,24 +878,19 @@ module fork()
 // The Rail slots (the first four) are longer under the ledge, for the barbs.
 // The Labels are sunk into the top face.
 // The sharp zones, where tabs and slots keep square edges (see
-// chamfer_cutters). The halving slots keep only their straight walls and
-// closed ends sharp; the Lead-ins at their mouths are chamfered, so no edge
-// there is sharp. Elsewhere each Lead-in at a mouth stays sharp too. The
-// Rail: its halving slot, its Snap tabs with the slots beside them, the
-// handle pocket from the Lip's rounded top to the finger's inner face, and
-// the Fork notch.
+// chamfer_cutters). The halving slots and the Fork's slots are chamfered all
+// round, walls and closed ends too, so elephant foot on the bed face can't
+// narrow or shorten them. The Rail: its Snap tabs with the slots beside them,
+// the handle pocket from the Lip's rounded top to the finger's inner face,
+// and the Fork notch, whose Lead-ins stay sharp too.
 rail_sharp = [
-    [0, slot_w / 2 + eps, base_t + slot_lead_in - eps, joint_z + eps],
     [rail_tab_x - tab_l / 2 - snap_slot_w - eps, rail_tab_x + tab_l / 2 + snap_slot_w + eps, -eps, snap_prong_l + eps],
     [lip_x - corner_round - eps, rail_finger_in + eps, support_z - eps, finger_top - finger_lead_in],
     [rail_finger_out - eps, jaw_x + eps, notch_lo - slot_lead_in - eps, notch_hi + slot_lead_in + eps]];
-// The Cross: its halving slots, and its tab with the notch over the Base.
-cross_sharp = [
-    [cross_slot_in - eps, cross_slot_out + eps, joint_z - eps, wing_z - slot_lead_in + eps],
-    [0, cross_notch + eps, -eps, base_t + eps]];
-// The Fork: the walls and closed end of each slot around a Rail finger; the
-// Lead-ins at the slot mouths are chamfered, as on the halving slots.
-fork_sharp = [[fork_in + slot_lead_in - eps, fork_slot_end + eps, fork_strip_out - eps, fork_arm_in + eps]];
+// The Cross: its tab with the notch over the Base.
+cross_sharp = [[0, cross_notch + eps, -eps, base_t + eps]];
+// The Fork: none.
+fork_sharp = [];
 
 base_outline = [[-rail_half_l, -base_half_w], [rail_half_l, -base_half_w], [rail_half_l, base_half_w], [-rail_half_l, base_half_w]];
 module base()
