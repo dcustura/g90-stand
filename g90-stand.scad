@@ -203,7 +203,7 @@ chamfer = 0.6;
 /* [Joints and Fit] */
 part_t = 5;
 // Added to the slot width and the Base slot length; 0.2–0.25 gives squarer joints
-joint_fit = 0.35;
+joint_fit = 0.20;
 // Gap per side between the Rail fingers or Lips and the handles
 finger_fit = 0.3;
 // Gap per side between the Cross fingers or the Fork's Tines and the radio's wide faces; small, so the radio can't tilt across them
